@@ -2,13 +2,25 @@
   let {
     outcome,
     reason,
+    note,
+    rematchLabel = 'เล่นอีกตา',
+    rematchDisabled = false,
     onrematch,
     onmenu,
-  }: { outcome: 'win' | 'lose' | 'draw'; reason: string | null; onrematch: () => void; onmenu: () => void } = $props()
+  }: {
+    outcome: 'win' | 'lose' | 'draw'
+    reason: string | null
+    note?: string
+    rematchLabel?: string
+    rematchDisabled?: boolean
+    onrematch: () => void
+    onmenu: () => void
+  } = $props()
 
   const HEADINGS = { win: 'ชนะแล้ว! 🎉', lose: 'แพ้แล้ว', draw: 'เสมอ' }
   let shown = $state(false)
   let primary: HTMLButtonElement
+  let menu: HTMLButtonElement
 
   $effect(() => {
     const t = setTimeout(() => (shown = true), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1050)
@@ -16,7 +28,7 @@
   })
 
   $effect(() => {
-    if (shown) primary.focus()
+    if (shown) (rematchDisabled ? menu : primary).focus()
   })
 </script>
 
@@ -34,8 +46,9 @@
       {#if reason}<p id="game-over-reason">{reason}</p>{/if}
     </div>
     <div class="actions">
-      <button class="primary" onclick={onrematch} bind:this={primary}>เล่นอีกตา</button>
-      <button onclick={onmenu}>กลับเมนู</button>
+      {#if note}<p class="note" role="status">{note}</p>{/if}
+      <button class="primary" onclick={onrematch} disabled={rematchDisabled} bind:this={primary}>{rematchLabel}</button>
+      <button onclick={onmenu} bind:this={menu}>กลับเมนู</button>
     </div>
   </div>
 </div>
@@ -112,7 +125,16 @@
     font-weight: 700;
   }
 
-  button:active {
+  .note {
+    font-weight: 600;
+    opacity: 1;
+  }
+
+  button:disabled {
+    opacity: 0.5;
+  }
+
+  button:active:not(:disabled) {
     transform: translateY(2px);
     box-shadow: 0 1px 0 #00000040;
   }

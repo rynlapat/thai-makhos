@@ -2,9 +2,11 @@
   import { tick } from 'svelte'
   import { other } from '../../shared/board'
   import Board from './Board.svelte'
+  import Chat from './Chat.svelte'
   import EmoteBar from './EmoteBar.svelte'
   import GameOver from './GameOver.svelte'
   import type { OnlineGame } from './online.svelte'
+  import { onlineReason } from './outcome'
   import PlayerBar from './PlayerBar.svelte'
   import type { Session } from './session.svelte'
 
@@ -23,6 +25,41 @@
   const live = $derived(game.outcome === null)
   const foe = $derived(other(game.me))
   const mine = $derived(live && game.state.turn === game.me)
+  const offer = $derived(game.view?.drawOffer ?? null)
+  const asked = $derived(game.view?.rematch ?? [])
+  const gone = $derived(!game.opponent)
+
+  let clock = $state(0)
+  $effect(() => {
+    const t = setInterval(() => clock++, 1000)
+    return () => clearInterval(t)
+  })
+  const claimable = $derived.by(() => {
+    void clock
+    return game.claimable()
+  })
+  const away = $derived.by(() => {
+    void clock
+    return game.awaySeconds()
+  })
+  const theirStatus = $derived(
+    away !== null
+      ? `หลุดการเชื่อมต่อ… รออีก ${away} วินาที`
+      : claimable
+        ? 'ไม่ได้เดินมา 3 นาทีแล้ว'
+        : game.thinking
+          ? 'กำลังคิด…'
+          : '',
+  )
+  const note = $derived(
+    gone
+      ? 'อีกฝ่ายออกจากห้องแล้ว'
+      : asked.includes(game.me)
+        ? 'รออีกฝ่ายกดเอาอีกตา…'
+        : asked.includes(foe)
+          ? 'อีกฝ่ายอยากเล่นอีกตา'
+          : undefined,
+  )
 
   function confirm(): void {
     const which = confirming
@@ -44,13 +81,14 @@
     <PlayerBar
       avatar={game.opponent?.avatar ?? ''}
       name={game.opponent?.name ?? ''}
-      status={game.thinking ? 'กำลังคิด…' : ''}
+      status={theirStatus}
       bubble={game.bubbles[foe]}
       bubbleId={game.bubbleIds[foe]}
       active={live && !mine}
     />
+    {#if claimable}<button class="claim" onclick={() => game.claim()}>ขอชนะ</button>{/if}
   </div>
-  <div class="board">
+  <div class="board" inert={game.link === 'retrying'}>
     {#if game.error}<p class="toast" role="status">{game.error}</p>{/if}
     <Board {game} foe="อีกฝ่าย" />
   </div>
@@ -63,7 +101,18 @@
       bubbleId={game.bubbleIds[game.me]}
       active={mine}
     />
-    <EmoteBar onemote={e => game.emote(e)} />
+    {#if game.link === 'retrying'}<p class="banner" role="status">กำลังเชื่อมต่อใหม่…</p>{/if}
+    {#if live && offer === foe}
+      <div class="controls ask" role="group" aria-label="คำขอเสมอ">
+        <span role="status">อีกฝ่ายขอเสมอ</span>
+        <button class="yes" onclick={() => game.answerDraw(true)}>รับ</button>
+        <button onclick={() => game.answerDraw(false)}>ไม่รับ</button>
+      </div>
+    {/if}
+    <div class="talk">
+      <EmoteBar onemote={e => game.emote(e)} />
+      <Chat {game} myName={session.profile?.name ?? ''} theirName={game.opponent?.name ?? 'อีกฝ่าย'} />
+    </div>
     {#if confirming && live}
       <div class="controls confirm" role="group" aria-label={ASK[confirming].label}>
         <span>{ASK[confirming].question}</span>
@@ -72,14 +121,25 @@
       </div>
     {:else}
       <div class="controls">
+        <button onclick={() => game.offerDraw()} disabled={!live || offer !== null}>
+          {offer === game.me ? 'ส่งคำขอเสมอแล้ว…' : 'ขอเสมอ'}
+        </button>
         <button bind:this={resignButton} onclick={() => (confirming = 'resign')} disabled={!live}>ยอมแพ้</button>
         <button bind:this={leaveButton} onclick={() => (live ? (confirming = 'leave') : onleave())}>ออก</button>
       </div>
     {/if}
   </div>
 </main>
-{#if game.outcome}
-  <GameOver outcome={game.outcome} reason={null} onrematch={() => game.rematch()} onmenu={onleave} />
+{#if game.outcome && game.view?.result}
+  <GameOver
+    outcome={game.outcome}
+    reason={onlineReason(game.view.result, game.me, game.state)}
+    {note}
+    rematchLabel="เอาอีกตา"
+    rematchDisabled={gone || asked.includes(game.me)}
+    onrematch={() => game.rematch()}
+    onmenu={onleave}
+  />
 {/if}
 
 <style>
@@ -116,6 +176,42 @@
   .you {
     display: grid;
     gap: 10px;
+  }
+
+  .them {
+    display: grid;
+    gap: 8px;
+  }
+
+  .talk {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+
+  .claim,
+  .ask .yes {
+    justify-self: end;
+    min-height: 44px;
+    padding: 7px 18px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--glow);
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .banner {
+    padding: 8px 14px;
+    border-radius: 12px;
+    background: var(--ink);
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .ask span {
+    margin-right: auto;
+    font-weight: 600;
   }
 
   .controls {
