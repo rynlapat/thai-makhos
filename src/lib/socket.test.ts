@@ -85,3 +85,33 @@ test('send while not open is dropped', () => {
   link.send({ t: 'resign' })
   expect(sockets[0].sent).toEqual(['{"t":"resign"}'])
 })
+
+test('backoff grows and caps, and resets after an open', async () => {
+  const { sockets, waits } = setup()
+  for (let i = 0; i < 5; i++) {
+    sockets.at(-1)!.closeWith(1006)
+    await tick()
+  }
+  expect(waits).toEqual([500, 1000, 2000, 3000, 3000])
+  sockets.at(-1)!.open()
+  sockets.at(-1)!.closeWith(1006)
+  await tick()
+  expect(waits.at(-1)).toBe(500)
+})
+
+test('close() during the wait opens no new socket', async () => {
+  const sockets: FakeSocket[] = []
+  let release = () => {}
+  const link = openLink({
+    url: 'ws://x',
+    onMessage: () => {},
+    onStatus: () => {},
+    make: (u) => (sockets.push(new FakeSocket(u)), sockets.at(-1) as unknown as WebSocket),
+    wait: () => new Promise<void>((r) => (release = r)),
+  })
+  sockets[0].closeWith(1006)
+  link.close()
+  release()
+  await tick()
+  expect(sockets).toHaveLength(1)
+})

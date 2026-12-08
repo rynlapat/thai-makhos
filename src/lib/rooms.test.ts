@@ -6,6 +6,8 @@ test('invite links round trip', () => {
   expect(parseInvite(new URL(inviteLink('https://x', 'abcd2345', null)).hash)).toEqual({ id: 'abcd2345', pin: null })
   expect(parseInvite('#r=../../x')).toBeNull()
   expect(parseInvite('')).toBeNull()
+  expect(parseInvite('#r=abcd234l')).toBeNull()
+  expect(parseInvite('#r=abcd2345&p=12')).toEqual({ id: 'abcd2345', pin: null })
 })
 
 test('room socket url', () => {

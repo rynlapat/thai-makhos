@@ -46,3 +46,21 @@ test('needsName until registered or skipped', async () => {
   await r.register('มิว', '🧒')
   expect(r.needsName).toBe(false)
 })
+
+test('refresh keeps the cache on failure and updates on success', async () => {
+  const kv = store()
+  kv.set('makhos.token', 'tok')
+  kv.set('makhos.profile', JSON.stringify(profile))
+  const boom = (async () => { throw new Error('x') }) as unknown as typeof fetch
+  for (const f of [boom, reply(500, {})]) {
+    const s = new Session({ fetch: f, storage: kv })
+    await s.refresh()
+    expect(s.token).toBe('tok')
+    expect(s.profile).toEqual(profile)
+  }
+  const fresh = { ...profile, name: 'ใหม่' }
+  const s = new Session({ fetch: reply(200, { profile: fresh }), storage: kv })
+  await s.refresh()
+  expect(s.profile).toEqual(fresh)
+  expect(JSON.parse(kv.get('makhos.profile')!)).toEqual(fresh)
+})
