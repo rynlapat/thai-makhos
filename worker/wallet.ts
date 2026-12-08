@@ -15,13 +15,13 @@ function grantSteps(db: D1Database, playerId: number, kind: GrantKind, amount: n
   ]
 }
 
-function granted(rs: D1Result<Record<string, number>>[], i: number): GrantResponse {
-  const [, before, player, after] = rs.slice(i * 4, i * 4 + 4)
+function granted(rs: D1Result<Record<string, number>>[]): GrantResponse {
+  const [, before, player, after] = rs
   return { granted: after.results[0].amount - before.results[0].amount, coins: player.results[0].coins }
 }
 
 export async function grant(db: D1Database, playerId: number, kind: GrantKind, amount: number, day: string): Promise<GrantResponse> {
-  return granted(await db.batch<Record<string, number>>(grantSteps(db, playerId, kind, amount, day)), 0)
+  return granted(await db.batch<Record<string, number>>(grantSteps(db, playerId, kind, amount, day)))
 }
 
 export async function settle(db: D1Database, t: Table, day: string): Promise<Partial<Record<Side, Award>>> {
@@ -34,9 +34,11 @@ export async function settle(db: D1Database, t: Table, day: string): Promise<Par
     else paid.push({ s, amount })
   }
   if (paid.length === 0) return award
-  const rs = await db.batch<Record<string, number>>(paid.flatMap(({ s, amount }) => grantSteps(db, s.id, 'online', amount, day)))
+  const steps = paid.map(({ s, amount }) => grantSteps(db, s.id, 'online', amount, day))
+  const rs = await db.batch<Record<string, number>>(steps.flat())
+  const n = steps[0].length
   paid.forEach(({ s, amount }, i) => {
-    const coins = granted(rs, i).granted
+    const coins = granted(rs.slice(i * n, i * n + n)).granted
     award[s.side] = { coins, why: coins < amount ? 'capped' : 'ok' }
   })
   return award

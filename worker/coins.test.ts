@@ -1,10 +1,12 @@
-import { env, SELF } from 'cloudflare:test'
+import { env, runInDurableObject, SELF } from 'cloudflare:test'
 import { expect, test } from 'vitest'
 import { sq } from '../shared/board'
 import { thaiDay } from '../shared/coins'
 import type { RoomView, ServerMsg, Wallet } from '../shared/protocol'
 import { newGame } from '../shared/rules'
 import { stateFrom } from '../shared/testing'
+import type { Room } from './room'
+import type { Table } from './table'
 import { connect, makeRoom, playerId, register, setGame, type TestSocket } from './testing'
 
 const viewOf = (m: ServerMsg) => (m as Extract<ServerMsg, { t: 'view' }>).view
@@ -14,6 +16,20 @@ const ended = (s: TestSocket) => nextView(s, v => v.result !== null)
 const played = (plies: number) => ({ ...newGame('south'), plies })
 const coins = async (token: string) =>
   ((await (await SELF.fetch('https://x/api/wallet', { headers: { authorization: `Bearer ${token}` } })).json()) as Wallet).coins
+
+const stub = (id: string) => env.ROOM.get(env.ROOM.idFromName(id))
+
+async function loseReplyOnce(id: string) {
+  await runInDurableObject(stub(id), (room: Room) => {
+    const r = room as unknown as { env: Env }
+    const db = r.env.DB
+    const batch: D1Database['batch'] = async (steps) => {
+      await db.batch(steps)
+      throw new Error('D1 reply lost')
+    }
+    r.env = { ...r.env, DB: new Proxy(db, { get: (o, k) => (k === 'batch' ? batch : Reflect.get(o, k).bind(o)) }) }
+  })
+}
 
 async function pair(tokenB?: string) {
   const id = await makeRoom()
@@ -103,4 +119,36 @@ test("players see each other's looks", async () => {
   const { va: v } = await pair(tokenB)
   expect(v.players.north!.look).toEqual({ piece: 'cat', colour: 'orange', effect: null })
   expect(v.players.south!.look).toEqual({ piece: 'bottlecap', colour: 'green', effect: null })
+})
+
+test('a second round pays again', async () => {
+  const { id, a, b, tokenA, tokenB } = await pair()
+  await setGame(id, played(10))
+  b.send({ t: 'resign' })
+  await ended(a)
+  a.send({ t: 'rematch' })
+  b.send({ t: 'rematch' })
+  await nextView(a, v => v.phase === 'playing')
+  await nextView(b, v => v.phase === 'playing')
+  await setGame(id, played(10))
+  a.send({ t: 'resign' })
+  expect((await ended(b)).award).toEqual({ coins: 30, why: 'ok' })
+  expect((await ended(a)).award).toEqual({ coins: 0, why: 'none' })
+  expect([await coins(tokenA), await coins(tokenB)]).toEqual([30, 30])
+})
+
+test('a lost D1 reply keeps the result and never pays twice', async () => {
+  const { id, b, tokenA } = await pair()
+  await setGame(id, played(10))
+  await loseReplyOnce(id)
+  b.send({ t: 'resign' })
+  await b.closed
+  const t = await runInDurableObject(stub(id), (_, ctx) => ctx.storage.get<Table>('table'))
+  expect([t!.phase, t!.result, t!.award]).toEqual(['over', { winner: 'south', reason: 'resign', plies: 10 }, {}])
+  const a2 = await connect(id, tokenA)
+  const v = await nextView(a2)
+  expect([v.phase, v.award]).toEqual(['over', null])
+  a2.send({ t: 'chat', text: 'เก่งจัง' })
+  await nextView(a2, v => v.chat.length === 1)
+  expect(await coins(tokenA)).toBe(30)
 })

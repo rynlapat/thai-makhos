@@ -85,8 +85,11 @@ export class Room extends DurableObject<Env> {
   }
 
   async #commit(t: Table): Promise<void> {
-    if (t.result && t.award === null) {
+    if (t.result && t.award == null) {
       await this.ctx.blockConcurrencyWhile(async () => {
+        t.award = {}
+        await this.ctx.storage.put('table', t)
+        await this.ctx.storage.sync()
         t.award = await settle(this.env.DB, t, thaiDay(Date.now()))
         await this.ctx.storage.put('table', t)
       })
