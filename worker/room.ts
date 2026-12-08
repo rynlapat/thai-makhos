@@ -84,11 +84,13 @@ export class Room extends DurableObject<Env> {
 
   async #commit(t: Table): Promise<void> {
     const status = lobbyStatus(t)
-    if (status !== this.#lastStatus) {
+    const tell = async () => {
+      if (status === this.#lastStatus) return
       await lobbyOf(this.env).update(t.id, status)
       this.#lastStatus = status
     }
     if (status === 'gone') {
+      await tell()
       await this.ctx.storage.deleteAll()
       await this.ctx.storage.deleteAlarm()
     } else {
@@ -96,6 +98,7 @@ export class Room extends DurableObject<Env> {
       const at = wakeAt(t)
       if (at === null) await this.ctx.storage.deleteAlarm()
       else await this.ctx.storage.setAlarm(at)
+      await tell()
     }
     const now = Date.now()
     for (const ws of this.ctx.getWebSockets()) {

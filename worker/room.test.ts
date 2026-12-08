@@ -149,3 +149,13 @@ test('every change is stored', async () => {
   waiter.send(moveFor(after, after.turn))
   await nextView(b, v => v.game!.plies === 2)
 })
+
+test('leave mid-game stores the resign before the close handler runs', async () => {
+  const { id, a, b } = await pair()
+  a.send({ t: 'leave' })
+  await a.closed
+  expect((await nextView(b, v => v.result !== null)).result!.reason).toBe('resign')
+  const t = await runInDurableObject(stub(id), (_, ctx) => ctx.storage.get<Table>('table'))
+  expect(t!.phase).toBe('over')
+  expect(t!.result!.reason).toBe('resign')
+})
