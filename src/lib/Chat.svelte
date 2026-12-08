@@ -7,12 +7,14 @@
   let open = $state(false)
   let text = $state('')
   let seen = $state(0)
+  let pending = $state<{ text: string; after: number } | null>(null)
   let log = $state<HTMLElement>()
 
   const latest = $derived(game.view?.chat.at(-1)?.n ?? 0)
   const unread = $derived(game.chat.filter(l => l.side !== game.me && l.n > seen).length)
   const count = $derived(textLength(text.trim()))
   const tooLong = $derived(count > CHAT_MAX)
+  const online = $derived(game.link === 'open')
 
   $effect(() => {
     if (open) seen = latest
@@ -22,11 +24,18 @@
     if (log && game.chat.at(-1)) log.scrollTop = log.scrollHeight
   })
 
+  $effect(() => {
+    const p = pending
+    if (!p || !game.view?.chat.some(l => l.side === game.me && l.n > p.after && l.text === p.text)) return
+    if (text.trim() === p.text) text = ''
+    pending = null
+  })
+
   function send(e: SubmitEvent): void {
     e.preventDefault()
-    if (count === 0 || tooLong) return
-    game.say(text.trim())
-    text = ''
+    if (count === 0 || tooLong || !online) return
+    pending = { text: text.trim(), after: latest }
+    game.say(pending.text)
   }
 </script>
 
@@ -50,13 +59,13 @@
     </ol>
     <div class="quick" role="group" aria-label="ข้อความด่วน">
       {#each QUICK_LINES as line (line)}
-        <button onclick={() => game.say(line)}>{line}</button>
+        <button onclick={() => game.say(line)} disabled={!online}>{line}</button>
       {/each}
     </div>
     <form onsubmit={send}>
       <input bind:value={text} placeholder="พิมพ์ข้อความ…" aria-label="ข้อความ" aria-describedby="chat-count" />
       <span id="chat-count" class="count" class:over={tooLong}>{count}/{CHAT_MAX}</span>
-      <button type="submit" disabled={count === 0 || tooLong}>ส่ง</button>
+      <button type="submit" disabled={count === 0 || tooLong || !online}>ส่ง</button>
     </form>
     <button class="mute" aria-pressed={game.muted} onclick={() => (game.muted = !game.muted)}>
       {game.muted ? 'เปิดแชทอีกฝ่าย' : 'ปิดแชทอีกฝ่าย'}
@@ -180,6 +189,7 @@
     font-weight: 700;
   }
 
+  .quick button:disabled,
   form button:disabled {
     opacity: 0.4;
   }

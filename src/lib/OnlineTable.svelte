@@ -28,6 +28,8 @@
   const offer = $derived(game.view?.drawOffer ?? null)
   const asked = $derived(game.view?.rematch ?? [])
   const gone = $derived(!game.opponent)
+  const online = $derived(game.link === 'open')
+  const asking = $derived(live && offer === foe)
 
   let clock = $state(0)
   $effect(() => {
@@ -44,7 +46,7 @@
   })
   const theirStatus = $derived(
     away !== null
-      ? `หลุดการเชื่อมต่อ… รออีก ${away} วินาที`
+      ? 'หลุดการเชื่อมต่อ…'
       : claimable
         ? 'ไม่ได้เดินมา 3 นาทีแล้ว'
         : game.thinking
@@ -82,11 +84,12 @@
       avatar={game.opponent?.avatar ?? ''}
       name={game.opponent?.name ?? ''}
       status={theirStatus}
+      detail={away !== null ? `รออีก ${away} วินาที` : ''}
       bubble={game.bubbles[foe]}
       bubbleId={game.bubbleIds[foe]}
       active={live && !mine}
     />
-    {#if claimable}<button class="claim" onclick={() => game.claim()}>ขอชนะ</button>{/if}
+    {#if claimable}<button class="claim" onclick={() => game.claim()} disabled={!online}>ขอชนะ</button>{/if}
   </div>
   <div class="board" inert={game.link === 'retrying'}>
     {#if game.error}<p class="toast" role="status">{game.error}</p>{/if}
@@ -102,13 +105,13 @@
       active={mine}
     />
     {#if game.link === 'retrying'}<p class="banner" role="status">กำลังเชื่อมต่อใหม่…</p>{/if}
-    {#if live && offer === foe}
-      <div class="controls ask" role="group" aria-label="คำขอเสมอ">
-        <span role="status">อีกฝ่ายขอเสมอ</span>
-        <button class="yes" onclick={() => game.answerDraw(true)}>รับ</button>
-        <button onclick={() => game.answerDraw(false)}>ไม่รับ</button>
-      </div>
-    {/if}
+    <div class="ask" class:controls={asking} role="group" aria-label="คำขอเสมอ">
+      <span role="status">{asking ? 'อีกฝ่ายขอเสมอ' : ''}</span>
+      {#if asking}
+        <button class="yes" onclick={() => game.answerDraw(true)} disabled={!online}>รับ</button>
+        <button onclick={() => game.answerDraw(false)} disabled={!online}>ไม่รับ</button>
+      {/if}
+    </div>
     <div class="talk">
       <EmoteBar onemote={e => game.emote(e)} />
       <Chat {game} myName={session.profile?.name ?? ''} theirName={game.opponent?.name ?? 'อีกฝ่าย'} />
@@ -116,12 +119,12 @@
     {#if confirming && live}
       <div class="controls confirm" role="group" aria-label={ASK[confirming].label}>
         <span>{ASK[confirming].question}</span>
-        <button class="danger" onclick={confirm}>{ASK[confirming].yes}</button>
+        <button class="danger" onclick={confirm} disabled={confirming === 'resign' && !online}>{ASK[confirming].yes}</button>
         <button onclick={cancel} {@attach focus}>เล่นต่อ</button>
       </div>
     {:else}
       <div class="controls">
-        <button onclick={() => game.offerDraw()} disabled={!live || offer !== null}>
+        <button onclick={() => game.offerDraw()} disabled={!live || offer !== null || !online}>
           {offer === game.me ? 'ส่งคำขอเสมอแล้ว…' : 'ขอเสมอ'}
         </button>
         <button bind:this={resignButton} onclick={() => (confirming = 'resign')} disabled={!live}>ยอมแพ้</button>
@@ -136,7 +139,7 @@
     reason={onlineReason(game.view.result, game.me, game.state)}
     {note}
     rematchLabel="เอาอีกตา"
-    rematchDisabled={gone || asked.includes(game.me)}
+    rematchDisabled={gone || asked.includes(game.me) || !online}
     onrematch={() => game.rematch()}
     onmenu={onleave}
   />
@@ -201,12 +204,24 @@
     font-weight: 700;
   }
 
+  .claim:disabled {
+    opacity: 0.4;
+  }
+
   .banner {
     padding: 8px 14px;
     border-radius: 12px;
     background: var(--ink);
     font-weight: 600;
     text-align: center;
+  }
+
+  .ask:not(.controls) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .ask span {
