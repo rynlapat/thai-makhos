@@ -48,7 +48,7 @@ async function register(req: Request, env: Env): Promise<Response> {
 }
 
 async function joinRoom(req: Request, env: Env, id: string): Promise<Response> {
-  if (req.headers.get('upgrade') !== 'websocket') return json({ error: 'invalid' } satisfies ApiError, 426)
+  if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return json({ error: 'invalid' } satisfies ApiError, 426)
   if (!isRoomId(id)) return refuse(CLOSE.notFound)
   const token = new URL(req.url).searchParams.get('token')
   const profile = token ? await loadByToken(env.DB, await hashToken(token)) : null

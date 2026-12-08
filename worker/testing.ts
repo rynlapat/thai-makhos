@@ -13,6 +13,7 @@ const ID_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789'
 
 export async function register(name: string): Promise<string> {
   const r = await SELF.fetch('https://x/api/players', { method: 'POST', body: JSON.stringify({ name, avatar: '🙂' }) })
+  if (r.status !== 201) throw new Error(`register ${name} failed: ${r.status} ${await r.text()}`)
   return ((await r.json()) as RegisterResponse).token
 }
 

@@ -99,6 +99,13 @@ test('second socket for same player replaces the first and stays online', async 
   expect(v.players.south).toMatchObject({ online: true, awaySince: null })
 })
 
+test('a client closing with the replaced code is still marked away', async () => {
+  const { a, b } = await pair()
+  a.ws.close(4000)
+  const v = await nextView(b, v => v.players.south!.online === false)
+  expect(v.players.south!.awaySince).toEqual(expect.any(Number))
+})
+
 test('reconnect within 60 s continues the game', async () => {
   const { id, a, b, tokenA, game, mover } = await pair()
   mover.send(moveFor(game, game.turn))

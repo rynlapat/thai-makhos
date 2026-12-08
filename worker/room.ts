@@ -54,8 +54,7 @@ export class Room extends DurableObject<Env> {
     if (msg.t === 'leave') ws.close(CLOSE.left)
   }
 
-  async webSocketClose(ws: WebSocket, code: number): Promise<void> {
-    if (code === CLOSE.replaced) return
+  async webSocketClose(ws: WebSocket): Promise<void> {
     const t = await this.#load()
     const id = idOf(ws)
     const me = t?.seats.find(s => s.id === id)
