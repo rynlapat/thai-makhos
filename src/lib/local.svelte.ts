@@ -2,7 +2,7 @@ import type { Level } from '../../shared/ai'
 import type { Side } from '../../shared/board'
 import { type GameState, type Move, applyMove, legalMoves, newGame, result } from '../../shared/rules'
 import type { Mover } from './ai-client'
-import type { Emote } from './emotes'
+import type { Emote } from '../../shared/emotes'
 import { answerEmote, autoEmotes } from './reactions'
 
 const startsWith = (path: number[], prefix: number[]): boolean => prefix.every((x, i) => path[i] === x)

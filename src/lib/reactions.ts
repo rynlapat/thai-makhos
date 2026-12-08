@@ -1,6 +1,6 @@
 import { type Side, other } from '../../shared/board'
 import { type GameState, type Move, applyMove } from '../../shared/rules'
-import type { Emote } from './emotes'
+import type { Emote } from '../../shared/emotes'
 
 export function autoEmotes(before: GameState, move: Move): Partial<Record<Side, Emote>> {
   const mover = before.turn

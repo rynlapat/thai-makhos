@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { type Emote, EMOTES } from './emotes'
+  import { type Emote, EMOTES } from '../../shared/emotes'
 
   let { onemote }: { onemote: (e: Emote) => void } = $props()
 </script>
