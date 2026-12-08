@@ -7,7 +7,7 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["vite/client"]
+    "types": ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types", "vite/client"]
   },
-  "include": ["shared", "src", "*.ts"]
+  "include": ["shared", "worker", "src", "*.ts"]
 }

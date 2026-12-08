@@ -5,17 +5,22 @@
     "test": "vitest run",
     "dev": "vite",
     "build": "vite build",
-    "check": "svelte-check"
+    "check": "svelte-check",
+    "api": "wrangler dev",
+    "db:local": "wrangler d1 migrations apply thai-makhos --local"
   },
   "type": "module",
   "private": true,
   "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.10.4",
+    "@cloudflare/workers-types": "^5.20261207.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tsconfig/svelte": "^5.0.9",
     "svelte": "^5.60.2",
     "svelte-check": "^4.7.9",
     "typescript": "^6.0.3",
     "vite": "^8.4.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.1"
   }
 }
