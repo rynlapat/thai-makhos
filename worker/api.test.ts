@@ -1,6 +1,7 @@
 import { SELF } from 'cloudflare:test'
 import { expect, test } from 'vitest'
-import type { RegisterResponse } from '../shared/protocol'
+import type { CreateRoomResponse, RegisterResponse, RoomsResponse } from '../shared/protocol'
+import { connect, register as signup } from './testing'
 
 const base = 'https://x/api'
 
@@ -42,4 +43,73 @@ test('unknown api path is 404 and wrong method is 405', async () => {
   const r = await SELF.fetch(`${base}/players`)
   expect(r.status).toBe(405)
   expect(r.headers.get('allow')).toBe('POST')
+})
+
+const authz = (token: string) => ({ authorization: `Bearer ${token}` })
+const post = (path: string, token: string, data: unknown = {}) =>
+  SELF.fetch(`${base}${path}`, { method: 'POST', headers: authz(token), body: JSON.stringify(data) })
+const create = async (token: string, locked: boolean) => (await (await post('/rooms', token, { locked })).json()) as CreateRoomResponse
+const listed = async (token: string) => ((await (await SELF.fetch(`${base}/rooms`, { headers: authz(token) })).json()) as RoomsResponse).rooms
+const matched = async (token: string) => ((await (await post('/match', token)).json()) as { id: string }).id
+
+test('create lists open and locked rooms and hides pins', async () => {
+  const a = await signup('เอ')
+  const b = await signup('บี')
+  const open = await create(a, false)
+  const locked = await create(b, true)
+  expect(open.pin).toBeNull()
+  expect(locked.pin).toMatch(/^\d{4}$/)
+  const r = await SELF.fetch(`${base}/rooms`)
+  const text = await r.text()
+  const rooms = (JSON.parse(text) as RoomsResponse).rooms
+  expect(rooms).toContainEqual({ id: open.id, host: 'เอ', avatar: '🙂', locked: false })
+  expect(rooms).toContainEqual({ id: locked.id, host: 'บี', avatar: '🙂', locked: true })
+  expect(text).not.toContain(locked.pin!)
+})
+
+test('find a locked room by pin', async () => {
+  const a = await signup('เอ')
+  const locked = await create(a, true)
+  const ok = await post('/rooms/find', a, { pin: locked.pin })
+  expect(await ok.json()).toEqual({ id: locked.id })
+  const other = locked.pin === '0000' ? '1111' : '0000'
+  const miss = await post('/rooms/find', a, { pin: other })
+  expect(miss.status).toBe(404)
+  expect(await miss.json()).toEqual({ error: 'not_found' })
+  expect((await post('/rooms/find', a, { pin: '12a4' })).status).toBe(400)
+})
+
+test('quick match pairs two players and never a player with themself', async () => {
+  const [a, b, c] = [await signup('เอ'), await signup('บี'), await signup('ซี')]
+  const id1 = await matched(a)
+  expect(await matched(a)).toBe(id1)
+  expect(await matched(b)).toBe(id1)
+  expect((await listed(a)).some(r => r.id === id1)).toBe(false)
+  const sa = await connect(id1, a)
+  const sb = await connect(id1, b)
+  await sa.next('view')
+  await sb.next('view')
+  expect(await matched(c)).not.toBe(id1)
+})
+
+test('room leaves the list when it fills and when it empties', async () => {
+  const [a, b] = [await signup('เอ'), await signup('บี')]
+  const { id } = await create(a, false)
+  const sa = await connect(id, a)
+  await sa.next('view')
+  expect((await listed(a)).some(r => r.id === id)).toBe(true)
+  const sb = await connect(id, b)
+  await sb.next('view')
+  expect((await listed(a)).some(r => r.id === id)).toBe(false)
+  sa.send({ t: 'leave' })
+  sb.send({ t: 'leave' })
+  await sa.closed
+  await sb.closed
+  const again = await connect(id, a)
+  expect(await again.closed).toBe(4004)
+})
+
+test('rooms need a player', async () => {
+  expect((await SELF.fetch(`${base}/rooms`, { method: 'POST', body: '{"locked":false}' })).status).toBe(401)
+  expect((await SELF.fetch(`${base}/match`, { method: 'POST' })).status).toBe(401)
 })

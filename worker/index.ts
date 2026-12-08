@@ -1,13 +1,14 @@
-import { AVATARS, type ApiError, CLOSE, isRoomId, type MeResponse, type Profile, type RegisterResponse } from '../shared/protocol'
+import { AVATARS, type ApiError, CLOSE, type CreateRoomResponse, isPin, isRoomId, type MeResponse, type Profile, type RegisterResponse, type RoomIdResponse, type RoomsResponse } from '../shared/protocol'
 import { bearer, hashToken, newToken } from './auth'
 import { insertPlayer, loadByToken } from './db'
 import { normalizeName } from './names'
+import { Lobby } from './lobby'
 import { refuse, Room } from './room'
 
-export { Room }
+export { Lobby, Room }
 
 const MAX_BODY = 65_536
-const ROUTES: Record<string, string> = { '/api/players': 'POST', '/api/me': 'GET' }
+const ROUTES: Record<string, string> = { '/api/players': 'POST', '/api/me': 'GET', '/api/rooms': 'GET, POST', '/api/rooms/find': 'POST', '/api/match': 'POST' }
 
 class HttpError extends Error {
   constructor(readonly status: number, readonly code: ApiError['error']) {
@@ -58,11 +59,31 @@ async function joinRoom(req: Request, env: Env, id: string): Promise<Response> {
   return env.ROOM.get(env.ROOM.idFromName(id)).fetch(fwd)
 }
 
+const lobby = (env: Env) => env.LOBBY.get(env.LOBBY.idFromName('lobby'))
+
 async function route(req: Request, env: Env, path: string): Promise<Response> {
   const ws = /^\/api\/rooms\/([^/]+)\/ws$/.exec(path)
   if (req.method === 'GET' && ws) return joinRoom(req, env, ws[1])
   if (req.method === 'POST' && path === '/api/players') return register(req, env)
   if (req.method === 'GET' && path === '/api/me') return json({ profile: await authed(req, env) } satisfies MeResponse)
+  if (req.method === 'GET' && path === '/api/rooms') return json({ rooms: await lobby(env).list() } satisfies RoomsResponse)
+  if (req.method === 'POST' && path === '/api/rooms') {
+    const me = await authed(req, env)
+    const b = await body(req)
+    if (typeof b.locked !== 'boolean') throw invalid()
+    return json(await lobby(env).create(me, b.locked, false) satisfies CreateRoomResponse, 201)
+  }
+  if (req.method === 'POST' && path === '/api/rooms/find') {
+    await authed(req, env)
+    const { pin } = await body(req)
+    if (!isPin(pin)) throw invalid()
+    const id = await lobby(env).find(pin)
+    if (!id) throw new HttpError(404, 'not_found')
+    return json({ id } satisfies RoomIdResponse)
+  }
+  if (req.method === 'POST' && path === '/api/match') {
+    return json({ id: await lobby(env).match(await authed(req, env)) } satisfies RoomIdResponse)
+  }
   if (ROUTES[path]) return json({ error: 'invalid' } satisfies ApiError, 405, { allow: ROUTES[path] })
   return json({ error: 'invalid' } satisfies ApiError, 404)
 }

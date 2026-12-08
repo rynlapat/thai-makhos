@@ -15,6 +15,8 @@ export function refuse(code: number): Response {
 const idOf = (ws: WebSocket) => (ws.deserializeAttachment() as Attachment).id
 
 export class Room extends DurableObject<Env> {
+  #lastStatus: string | null = null
+
   async init(cfg: RoomConfig): Promise<void> {
     const t = newTable(cfg, Date.now())
     await this.ctx.storage.put('table', t)
@@ -88,6 +90,11 @@ export class Room extends DurableObject<Env> {
       const at = wakeAt(t)
       if (at === null) await this.ctx.storage.deleteAlarm()
       else await this.ctx.storage.setAlarm(at)
+    }
+    const status = lobbyStatus(t)
+    if (status !== this.#lastStatus) {
+      this.#lastStatus = status
+      await this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')).update(t.id, status)
     }
     const now = Date.now()
     for (const ws of this.ctx.getWebSockets()) {
