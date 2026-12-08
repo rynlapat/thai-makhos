@@ -5,11 +5,15 @@
   import { workerMover } from './lib/ai-client'
   import EmoteBar from './lib/EmoteBar.svelte'
   import GameOver from './lib/GameOver.svelte'
+  import Identity from './lib/Identity.svelte'
   import { LocalGame } from './lib/local.svelte'
   import Menu from './lib/Menu.svelte'
+  import OnlinePlay from './lib/OnlinePlay.svelte'
   import { outcomeReason } from './lib/outcome'
   import { PERSONAS, PLAYER } from './lib/personas'
   import PlayerBar from './lib/PlayerBar.svelte'
+  import { parseInvite } from './lib/rooms'
+  import { Session } from './lib/session.svelte'
 
   const mover = workerMover()
   const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
@@ -17,6 +21,16 @@
     resign: { label: 'ยืนยันการยอมแพ้', question: 'ยอมแพ้ตานี้?', yes: 'ยอมแพ้เลย' },
     menu: { label: 'ยืนยันการออกจากเกม', question: 'ออกจากเกมนี้?', yes: 'ออกเลย' },
   }
+
+  const session = new Session({
+    fetch: (...a) => fetch(...a),
+    storage: { get: k => localStorage.getItem(k), set: (k, v) => localStorage.setItem(k, v), remove: k => localStorage.removeItem(k) },
+  })
+  void session.refresh()
+  let invite = $state(parseInvite(location.hash))
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search)
+  let online = $state(false)
+  const wantsOnline = $derived(online || invite !== null)
 
   let game = $state<LocalGame | null>(null)
   let level = $state<Level>('easy')
@@ -31,6 +45,11 @@
     confirming = null
     game = new LocalGame({ level: l, mover, rng: Math.random, wait })
     game.start()
+  }
+
+  function offline(): void {
+    online = false
+    invite = null
   }
 
   function confirm(): void {
@@ -102,8 +121,12 @@
   {#if game.outcome}
     <GameOver outcome={game.outcome} reason={outcomeReason(game.state, game.resigned)} onrematch={rematch} onmenu={leave} />
   {/if}
+{:else if session.needsName || (wantsOnline && !session.token)}
+  <Identity {session} onback={offline} />
+{:else if wantsOnline}
+  <OnlinePlay {session} {invite} onexit={offline} oncomputer={() => (offline(), play(level))} />
 {:else}
-  <Menu onpick={play} />
+  <Menu onpick={play} ononline={() => (online = true)} />
 {/if}
 
 <style>

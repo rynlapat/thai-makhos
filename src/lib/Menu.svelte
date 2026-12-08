@@ -3,7 +3,7 @@
   import Cap from './Cap.svelte'
   import { PERSONAS } from './personas'
 
-  let { onpick }: { onpick: (level: Level) => void } = $props()
+  let { onpick, ononline }: { onpick: (level: Level) => void; ononline: () => void } = $props()
 
   const LEVELS: { level: Level; label: string; pips: number }[] = [
     { level: 'easy', label: 'ง่าย', pips: 1 },
@@ -41,10 +41,7 @@
     </div>
   </section>
 
-  <button class="online" disabled>
-    <span>เล่นออนไลน์</span>
-    <span class="soon">เร็วๆ นี้</span>
-  </button>
+  <button class="online" onclick={ononline}>เล่นออนไลน์</button>
 </main>
 
 <style>
@@ -192,26 +189,26 @@
   }
 
   .online {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    min-height: 56px;
     padding: 14px 16px;
-    border: 2px dashed #fff3df40;
+    border: 0;
     border-radius: 18px;
-    background: none;
-    font-size: 1.05rem;
-    opacity: 0.6;
+    background: var(--text);
+    box-shadow: 0 3px 0 #00000040;
+    color: var(--ink);
+    font-size: 1.15rem;
+    font-weight: 700;
+    transition: transform 0.12s;
   }
 
-  .soon {
-    padding: 2px 10px;
-    border-radius: 999px;
-    background: #fff3df26;
-    font-size: 0.82rem;
+  .online:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #00000040;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .level {
+    .level,
+    .online {
       transition: none;
     }
   }
