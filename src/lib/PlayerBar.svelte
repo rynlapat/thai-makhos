@@ -6,21 +6,24 @@
     name,
     status = '',
     bubble,
+    bubbleId,
     active = false,
-  }: { avatar: string; name: string; status?: string; bubble: Emote | null; active?: boolean } = $props()
+  }: { avatar: string; name: string; status?: string; bubble: Emote | null; bubbleId: number; active?: boolean } = $props()
 
   const shown = $derived(EMOTES.find(e => e.id === bubble))
 </script>
 
 <div class="bar" class:active>
-  <span class="avatar g-{bubble ?? 'none'}" aria-hidden="true">{avatar}</span>
+  {#key bubbleId}
+    <span class="avatar g-{bubble ?? 'none'}" aria-hidden="true">{avatar}</span>
+  {/key}
   <div class="who">
     <b>{name}</b>
     <span class="status" aria-live="polite">{status}</span>
   </div>
   <span class="slot" aria-live="polite">
     {#if shown}
-      {#key shown}
+      {#key bubbleId}
         <span class="bubble" role="img" aria-label="{name} {shown.label}">{shown.emoji}</span>
       {/key}
     {/if}

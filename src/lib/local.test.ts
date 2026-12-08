@@ -97,6 +97,15 @@ test('player emote shows a bubble', () => {
   expect(g.bubbles.south).toBe('laugh')
 })
 
+test('repeating an emote gives the bubble a new id', () => {
+  const g = game()
+  g.emote('laugh')
+  const id = g.bubbleIds.south
+  g.emote('laugh')
+  expect(g.bubbles.south).toBe('laugh')
+  expect(g.bubbleIds.south).toBeGreaterThan(id)
+})
+
 test('an older bubble timer does not clear a newer emote', async () => {
   const timers: (() => void)[] = []
   const g = new LocalGame({ level: 'easy', mover: first, rng: () => 0.9, wait: () => new Promise(r => { timers.push(r) }), state: stateFrom(['........', '........', '........', '....n...', '...s....', '........', '........', '........']) })

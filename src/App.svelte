@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte'
   import type { Level } from '../shared/ai'
   import Board from './lib/Board.svelte'
   import { workerMover } from './lib/ai-client'
@@ -6,48 +7,68 @@
   import GameOver from './lib/GameOver.svelte'
   import { LocalGame } from './lib/local.svelte'
   import Menu from './lib/Menu.svelte'
+  import { outcomeReason } from './lib/outcome'
   import { PERSONAS, PLAYER } from './lib/personas'
   import PlayerBar from './lib/PlayerBar.svelte'
 
   const mover = workerMover()
   const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
+  const ASK = {
+    resign: { label: 'ยืนยันการยอมแพ้', question: 'ยอมแพ้ตานี้?', yes: 'ยอมแพ้เลย' },
+    menu: { label: 'ยืนยันการออกจากเกม', question: 'ออกจากเกมนี้?', yes: 'ออกเลย' },
+  }
 
   let game = $state<LocalGame | null>(null)
   let level = $state<Level>('easy')
-  let confirming = $state(false)
+  let confirming = $state<'resign' | 'menu' | null>(null)
+  let resignButton = $state<HTMLButtonElement>()
+  let menuButton = $state<HTMLButtonElement>()
+
+  const focus = (el: HTMLElement) => el.focus()
 
   function play(l: Level): void {
     level = l
-    confirming = false
+    confirming = null
     game = new LocalGame({ level: l, mover, rng: Math.random, wait })
     game.start()
   }
 
-  function resign(): void {
-    confirming = false
-    game?.resign()
+  function confirm(): void {
+    const which = confirming
+    confirming = null
+    if (which === 'resign') game?.resign()
+    else leave()
+  }
+
+  async function cancel(): Promise<void> {
+    const which = confirming
+    confirming = null
+    await tick()
+    ;(which === 'resign' ? resignButton : menuButton)?.focus()
   }
 
   function rematch(): void {
-    confirming = false
+    confirming = null
     game?.rematch()
   }
 
-  function toMenu(): void {
-    confirming = false
+  function leave(): void {
+    confirming = null
+    if (game && game.outcome === null) game.resign()
     game = null
   }
 </script>
 
 {#if game}
   {@const live = game.outcome === null}
-  <main class="table">
+  <main class="table" inert={!live}>
     <div class="them">
       <PlayerBar
         avatar={PERSONAS[level].avatar}
         name={PERSONAS[level].name}
         status={game.thinking ? 'กำลังคิด…' : ''}
         bubble={game.bubbles.north}
+        bubbleId={game.bubbleIds.north}
         active={live && game.state.turn === 'north'}
       />
     </div>
@@ -60,25 +81,26 @@
         name={PLAYER.name}
         status={live && game.state.turn === 'south' ? 'ตาคุณ' : ''}
         bubble={game.bubbles.south}
+        bubbleId={game.bubbleIds.south}
         active={live && game.state.turn === 'south'}
       />
       <EmoteBar onemote={e => game?.emote(e)} />
       {#if confirming && live}
-        <div class="controls confirm" role="group" aria-label="ยืนยันการยอมแพ้">
-          <span>ยอมแพ้ตานี้?</span>
-          <button class="danger" onclick={resign}>ยอมแพ้เลย</button>
-          <button onclick={() => (confirming = false)}>เล่นต่อ</button>
+        <div class="controls confirm" role="group" aria-label={ASK[confirming].label}>
+          <span>{ASK[confirming].question}</span>
+          <button class="danger" onclick={confirm}>{ASK[confirming].yes}</button>
+          <button onclick={cancel} {@attach focus}>เล่นต่อ</button>
         </div>
       {:else}
         <div class="controls">
-          <button onclick={() => (confirming = true)} disabled={!live}>ยอมแพ้</button>
-          <button onclick={toMenu}>เมนู</button>
+          <button bind:this={resignButton} onclick={() => (confirming = 'resign')} disabled={!live}>ยอมแพ้</button>
+          <button bind:this={menuButton} onclick={() => (live ? (confirming = 'menu') : leave())}>เมนู</button>
         </div>
       {/if}
     </div>
   </main>
   {#if game.outcome}
-    <GameOver outcome={game.outcome} onrematch={rematch} onmenu={toMenu} />
+    <GameOver outcome={game.outcome} reason={outcomeReason(game.state, game.resigned)} onrematch={rematch} onmenu={leave} />
   {/if}
 {:else}
   <Menu onpick={play} />
@@ -89,7 +111,7 @@
     display: grid;
     gap: 12px;
     align-content: center;
-    width: min(100% - 24px, 640px);
+    width: min(100% - 24px, 640px, max(300px, 100dvh - 280px));
     min-height: 100dvh;
     margin: 0 auto;
     padding: max(12px, env(safe-area-inset-top)) 0 max(16px, env(safe-area-inset-bottom));
@@ -102,6 +124,7 @@
 
   .controls {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     gap: 8px;
@@ -109,7 +132,8 @@
   }
 
   .controls button {
-    padding: 7px 16px;
+    min-height: 44px;
+    padding: 7px 18px;
     border: 0;
     border-radius: 999px;
     background: #0000002e;
@@ -132,12 +156,6 @@
     font-weight: 700;
   }
 
-  @media (min-width: 900px) {
-    .table {
-      width: clamp(360px, 100dvh - 280px, 640px);
-    }
-  }
-
   @media (min-width: 1280px) {
     .table {
       grid-template-columns: minmax(0, 1fr) min(640px, 100dvh - 64px) minmax(0, 1fr);
@@ -157,6 +175,28 @@
       align-self: end;
       justify-self: start;
       width: min(100%, 300px);
+    }
+  }
+
+  @media (orientation: landscape) and (max-height: 520px) {
+    .table {
+      grid-template-columns: minmax(0, 1fr) calc(100dvh - 24px) minmax(0, 1fr);
+      align-items: stretch;
+      gap: 12px;
+      width: auto;
+      padding: 12px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left));
+    }
+
+    .them {
+      align-self: start;
+    }
+
+    .you {
+      align-self: end;
+    }
+
+    .you :global(.emotes) {
+      grid-template-columns: repeat(3, 1fr);
     }
   }
 </style>

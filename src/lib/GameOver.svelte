@@ -1,19 +1,40 @@
 <script lang="ts">
   let {
     outcome,
+    reason,
     onrematch,
     onmenu,
-  }: { outcome: 'win' | 'lose' | 'draw'; onrematch: () => void; onmenu: () => void } = $props()
+  }: { outcome: 'win' | 'lose' | 'draw'; reason: string | null; onrematch: () => void; onmenu: () => void } = $props()
 
   const HEADINGS = { win: 'ชนะแล้ว! 🎉', lose: 'แพ้แล้ว', draw: 'เสมอ' }
-  const focus = (el: HTMLElement) => el.focus()
+  let shown = $state(false)
+  let primary: HTMLButtonElement
+
+  $effect(() => {
+    const t = setTimeout(() => (shown = true), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1050)
+    return () => clearTimeout(t)
+  })
+
+  $effect(() => {
+    if (shown) primary.focus()
+  })
 </script>
 
 <div class="veil">
-  <div class="card {outcome}" role="dialog" aria-modal="true" aria-labelledby="game-over-title">
-    <h2 id="game-over-title">{HEADINGS[outcome]}</h2>
+  <div
+    class="card {outcome}"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="game-over-title"
+    aria-describedby="game-over-reason"
+    inert={!shown}
+  >
+    <div class="head">
+      <h2 id="game-over-title">{HEADINGS[outcome]}</h2>
+      {#if reason}<p id="game-over-reason">{reason}</p>{/if}
+    </div>
     <div class="actions">
-      <button class="primary" onclick={onrematch} {@attach focus}>เล่นอีกตา</button>
+      <button class="primary" onclick={onrematch} bind:this={primary}>เล่นอีกตา</button>
       <button onclick={onmenu}>กลับเมนู</button>
     </div>
   </div>
@@ -53,6 +74,17 @@
     font-weight: 800;
     line-height: 1.2;
     text-shadow: 0 2px 0 #00000059;
+  }
+
+  .head {
+    display: grid;
+    gap: 6px;
+  }
+
+  p {
+    font-size: 0.95rem;
+    opacity: 0.8;
+    text-wrap: balance;
   }
 
   .win h2 {

@@ -73,9 +73,12 @@
 
   function label(s: number): string {
     const p = game.state.board[s]
-    const where = `แถว ${rowOf(s) + 1} คอลัมน์ ${colOf(s) + 1}`
-    if (!p) return where
-    return `${where} ${p.side === 'south' ? 'ฝาเขียวของคุณ' : 'ฝาแดงของคอม'}${p.king ? ' ฮอส' : ''}`
+    const parts = [`แถว ${rowOf(s) + 1} คอลัมน์ ${colOf(s) + 1}`]
+    if (p) parts.push(`${p.side === 'south' ? 'ฝาเขียวของคุณ' : 'ฝาแดงของคอม'}${p.king ? ' ฮอส' : ''}`)
+    if (game.selected === s) parts.push('เลือกอยู่')
+    else if (movable.includes(s)) parts.push('เดินได้')
+    if (targets.includes(s)) parts.push('ลงได้')
+    return parts.join(' ')
   }
 
   const gone = (t: Token) => ({ delay: t.delay, duration: cut || still() ? 0 : 260 })
@@ -97,6 +100,7 @@
           class:last={last.includes(s)}
           class:trail={trail.includes(s)}
           aria-label={label(s)}
+          aria-pressed={game.selected === s ? true : undefined}
           onclick={() => game.click(s)}
         >
           {#if targets.includes(s)}<span class="dot"></span>{/if}

@@ -15,6 +15,7 @@ export class LocalGame {
   lifted = $state<number | null>(null)
   thinking = $state(false)
   bubbles = $state<Record<Side, Emote | null>>({ south: null, north: null })
+  bubbleIds = $state<Record<Side, number>>({ south: 0, north: 0 })
   lastMove = $state.raw<Move | null>(null)
   resigned = $state(false)
 
@@ -24,7 +25,6 @@ export class LocalGame {
   #wait: (ms: number) => Promise<void>
   #given: GameState | undefined
   #gen = 0
-  #bubbleIds: Record<Side, number> = { south: 0, north: 0 }
   #nextBubble = 0
 
   constructor(opts: { level: Level; mover: Mover; rng: () => number; wait: (ms: number) => Promise<void>; state?: GameState }) {
@@ -137,10 +137,10 @@ export class LocalGame {
 
   #bubble(side: Side, e: Emote): void {
     const id = ++this.#nextBubble
-    this.#bubbleIds[side] = id
+    this.bubbleIds[side] = id
     this.bubbles[side] = e
     void this.#wait(2500).then(() => {
-      if (this.#bubbleIds[side] === id) this.bubbles[side] = null
+      if (this.bubbleIds[side] === id) this.bubbles[side] = null
     })
   }
 }
