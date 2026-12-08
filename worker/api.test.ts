@@ -109,6 +109,20 @@ test('room leaves the list when it fills and when it empties', async () => {
   expect(await again.closed).toBe(4004)
 })
 
+test('a room whose host leaves alone leaves the lobby', async () => {
+  const a = await signup('เอ')
+  const open = await create(a, false)
+  const locked = await create(a, true)
+  for (const r of [open, locked]) {
+    const s = await connect(r.id, a, r.pin ?? undefined)
+    await s.next('view')
+    s.send({ t: 'leave' })
+    await s.closed
+  }
+  expect((await listed(a)).some(r => r.id === open.id || r.id === locked.id)).toBe(false)
+  expect((await post('/rooms/find', a, { pin: locked.pin })).status).toBe(404)
+})
+
 test('rooms need a player', async () => {
   expect((await SELF.fetch(`${base}/rooms`, { method: 'POST', body: '{"locked":false}' })).status).toBe(401)
   expect((await SELF.fetch(`${base}/match`, { method: 'POST' })).status).toBe(401)

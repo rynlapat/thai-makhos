@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
-import { type CreateRoomResponse, type Profile, type RoomSummary } from '../shared/protocol'
+import { type CreateRoomResponse, newRoomId, type Profile, type RoomSummary } from '../shared/protocol'
 
-const ID_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789'
+export const lobbyOf = (env: Env) => env.LOBBY.get(env.LOBBY.idFromName('lobby'))
 
 interface Entry extends RoomSummary {
   pin: string | null
@@ -14,7 +14,7 @@ interface Entry extends RoomSummary {
 export class Lobby extends DurableObject<Env> {
   async create(host: Profile, locked: boolean, quick: boolean): Promise<CreateRoomResponse> {
     const rooms = await this.#rooms()
-    const id = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => ID_CHARS[b % ID_CHARS.length]).join('')
+    const id = newRoomId()
     let pin: string | null = null
     if (locked) {
       const used = new Set(Object.values(rooms).map(e => e.pin))
@@ -23,7 +23,13 @@ export class Lobby extends DurableObject<Env> {
     }
     rooms[id] = { id, host: host.name, avatar: host.avatar, locked, pin, quick, hostId: host.id, status: 'waiting', at: Date.now() }
     await this.ctx.storage.put('rooms', rooms)
-    await this.env.ROOM.get(this.env.ROOM.idFromName(id)).init({ id, locked, pin, quick })
+    try {
+      await this.env.ROOM.get(this.env.ROOM.idFromName(id)).init({ id, locked, pin, quick })
+    } catch (e) {
+      delete rooms[id]
+      await this.ctx.storage.put('rooms', rooms)
+      throw e
+    }
     return { id, pin }
   }
 

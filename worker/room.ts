@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { other, type Side } from '../shared/board'
 import { CLOSE, parseClient, type Profile, type ServerMsg } from '../shared/protocol'
+import { lobbyOf } from './lobby'
 import { act, drop, expire, lobbyStatus, newTable, type RoomConfig, seat, type Table, viewFor, wakeAt } from './table'
 
 interface Attachment { id: number; side: Side }
@@ -82,7 +83,12 @@ export class Room extends DurableObject<Env> {
   }
 
   async #commit(t: Table): Promise<void> {
-    if (lobbyStatus(t) === 'gone') {
+    const status = lobbyStatus(t)
+    if (status !== this.#lastStatus) {
+      await lobbyOf(this.env).update(t.id, status)
+      this.#lastStatus = status
+    }
+    if (status === 'gone') {
       await this.ctx.storage.deleteAll()
       await this.ctx.storage.deleteAlarm()
     } else {
@@ -90,11 +96,6 @@ export class Room extends DurableObject<Env> {
       const at = wakeAt(t)
       if (at === null) await this.ctx.storage.deleteAlarm()
       else await this.ctx.storage.setAlarm(at)
-    }
-    const status = lobbyStatus(t)
-    if (status !== this.#lastStatus) {
-      this.#lastStatus = status
-      await this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')).update(t.id, status)
     }
     const now = Date.now()
     for (const ws of this.ctx.getWebSockets()) {

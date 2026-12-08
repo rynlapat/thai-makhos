@@ -25,6 +25,10 @@ export const textLength = (s: string): number => [...segmenter.segment(s)].lengt
 
 export const isRoomId = (x: unknown): x is string => typeof x === 'string' && /^[abcdefghjkmnpqrstuvwxyz23456789]{8}$/.test(x)
 
+const ID_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789'
+
+export const newRoomId = (): string => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => ID_CHARS[b % ID_CHARS.length]).join('')
+
 export const isPin = (x: unknown): x is string => typeof x === 'string' && /^\d{4}$/.test(x)
 
 export interface Profile { id: number; name: string; avatar: string }
