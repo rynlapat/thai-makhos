@@ -9,10 +9,12 @@ const CHARS: Record<string, Piece> = {
 }
 
 export function boardFrom(rows: string[]): Board {
+  if (rows.length !== 8 || rows.some(row => row.length !== 8)) throw new Error('board must be 8 rows of 8 characters')
   const b: Board = Array(64).fill(null)
   rows.forEach((row, r) =>
     [...row].forEach((ch, c) => {
       if (ch === '.') return
+      if (!(ch in CHARS)) throw new Error(`unknown character ${ch}`)
       if (!isDark(r * 8 + c)) throw new Error(`piece on light square ${r},${c}`)
       b[r * 8 + c] = { ...CHARS[ch] }
     }),
