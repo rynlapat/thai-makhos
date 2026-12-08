@@ -1,7 +1,8 @@
 import { SELF } from 'cloudflare:test'
 import { expect, test } from 'vitest'
 import type { CreateRoomResponse, RegisterResponse, RoomsResponse } from '../shared/protocol'
-import { connect, register as signup } from './testing'
+import type { GrantResponse, Wallet } from '../shared/protocol'
+import { connect, register as signup, setCoins } from './testing'
 
 const base = 'https://x/api'
 
@@ -126,4 +127,58 @@ test('a room whose host leaves alone leaves the lobby', async () => {
 test('rooms need a player', async () => {
   expect((await SELF.fetch(`${base}/rooms`, { method: 'POST', body: '{"locked":false}' })).status).toBe(401)
   expect((await SELF.fetch(`${base}/match`, { method: 'POST' })).status).toBe(401)
+})
+
+const call = (token: string | null, path: string, body?: unknown) =>
+  SELF.fetch(`${base}${path}`, {
+    method: path === '/wallet' ? 'GET' : 'POST',
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+    body: body === undefined || path === '/wallet' ? undefined : JSON.stringify(body),
+  })
+
+test('wallet routes need a player', async () => {
+  for (const path of ['/wallet', '/daily', '/coins/cpu', '/shop/buy', '/shop/equip']) expect((await call(null, path, path === '/wallet' ? undefined : {})).status).toBe(401)
+})
+
+test('daily bonus once', async () => {
+  const token = await signup('มิว')
+  expect(await (await call(token, '/daily')).json()).toEqual({ granted: 20, coins: 20 })
+  expect(((await (await call(token, '/daily')).json()) as GrantResponse).granted).toBe(0)
+})
+
+test('computer wins pay by level', async () => {
+  const token = await signup('มิว')
+  for (const [level, granted] of [['easy', 5], ['medium', 15], ['hard', 40]] as const) {
+    expect(((await (await call(token, '/coins/cpu', { level })).json()) as GrantResponse).granted).toBe(granted)
+  }
+  expect((await call(token, '/coins/cpu', { level: 'god' })).status).toBe(400)
+})
+
+test('buy and equip over http', async () => {
+  const token = await signup('มิว')
+  await setCoins(token, 600)
+  const bought = await call(token, '/shop/buy', { item: 'effect:fire' })
+  expect(bought.status).toBe(200)
+  expect(await bought.json()).toMatchObject({ owned: ['effect:fire'], coins: 0 })
+  expect((await call(token, '/shop/buy', { item: 'effect:fire' })).status).toBe(409)
+  const poor = await call(token, '/shop/buy', { item: 'board:marble' })
+  expect(poor.status).toBe(402)
+  expect(await poor.json()).toEqual({ error: 'poor' })
+  expect((await call(token, '/shop/buy', { item: 'board:nope' })).status).toBe(400)
+  const equipped = await call(token, '/shop/equip', { effect: 'fire' })
+  expect(equipped.status).toBe(200)
+  expect(((await equipped.json()) as Wallet).equipped.effect).toBe('fire')
+  expect((await call(token, '/shop/equip', { board: 'neon' })).status).toBe(403)
+  expect((await call(token, '/shop/equip', { board: 'nope' })).status).toBe(400)
+  expect(((await (await call(token, '/wallet')).json()) as Wallet).coins).toBe(0)
+})
+
+test('buying an owned item with no coins says owned, not poor', async () => {
+  const token = await signup('มิว')
+  await setCoins(token, 500)
+  expect((await call(token, '/shop/buy', { item: 'board:marble' })).status).toBe(200)
+  await setCoins(token, 0)
+  const again = await call(token, '/shop/buy', { item: 'board:marble' })
+  expect(again.status).toBe(409)
+  expect(await again.json()).toEqual({ error: 'owned' })
 })

@@ -1,14 +1,17 @@
-import { AVATARS, type ApiError, CLOSE, type CreateRoomResponse, isPin, isRoomId, type MeResponse, type Profile, type RegisterResponse, type RoomIdResponse, type RoomsResponse } from '../shared/protocol'
+import { AVATARS, type ApiError, CLOSE, type CreateRoomResponse, type GrantResponse, isPin, isRoomId, type MeResponse, type Profile, type RegisterResponse, type RoomIdResponse, type RoomsResponse, type Wallet } from '../shared/protocol'
 import { bearer, hashToken, newToken } from './auth'
 import { insertPlayer, loadByToken } from './db'
+import type { Equipped } from '../shared/catalog'
+import { CPU_COINS, DAILY_BONUS, thaiDay } from '../shared/coins'
 import { normalizeName } from './names'
 import { Lobby, lobbyOf } from './lobby'
 import { refuse, Room } from './room'
+import { buy, equip, getWallet, grant } from './wallet'
 
 export { Lobby, Room }
 
 const MAX_BODY = 65_536
-const ROUTES: Record<string, string> = { '/api/players': 'POST', '/api/me': 'GET', '/api/rooms': 'GET, POST', '/api/rooms/find': 'POST', '/api/match': 'POST' }
+const ROUTES: Record<string, string> = { '/api/players': 'POST', '/api/me': 'GET', '/api/rooms': 'GET, POST', '/api/rooms/find': 'POST', '/api/match': 'POST', '/api/wallet': 'GET', '/api/daily': 'POST', '/api/coins/cpu': 'POST', '/api/shop/buy': 'POST', '/api/shop/equip': 'POST' }
 
 class HttpError extends Error {
   constructor(readonly status: number, readonly code: ApiError['error']) {
@@ -81,6 +84,37 @@ async function route(req: Request, env: Env, path: string): Promise<Response> {
   }
   if (req.method === 'POST' && path === '/api/match') {
     return json({ id: await lobbyOf(env).match(await authed(req, env)) } satisfies RoomIdResponse)
+  }
+  if (req.method === 'GET' && path === '/api/wallet') return json(await getWallet(env.DB, (await authed(req, env)).id) satisfies Wallet)
+  if (req.method === 'POST' && path === '/api/daily') {
+    const me = await authed(req, env)
+    return json(await grant(env.DB, me.id, 'bonus', DAILY_BONUS, thaiDay(Date.now())) satisfies GrantResponse)
+  }
+  if (req.method === 'POST' && path === '/api/coins/cpu') {
+    const me = await authed(req, env)
+    const { level } = await body(req)
+    if (typeof level !== 'string' || !Object.hasOwn(CPU_COINS, level)) throw invalid()
+    return json(await grant(env.DB, me.id, 'cpu', CPU_COINS[level as keyof typeof CPU_COINS], thaiDay(Date.now())) satisfies GrantResponse)
+  }
+  if (req.method === 'POST' && path === '/api/shop/buy') {
+    const me = await authed(req, env)
+    const { item } = await body(req)
+    if (typeof item !== 'string') throw invalid()
+    const result = await buy(env.DB, me.id, item)
+    if (result === 'poor') throw new HttpError(402, 'poor')
+    if (result === 'owned') throw new HttpError(409, 'owned')
+    if (result === 'unknown') throw invalid()
+    return json(await getWallet(env.DB, me.id) satisfies Wallet)
+  }
+  if (req.method === 'POST' && path === '/api/shop/equip') {
+    const me = await authed(req, env)
+    const b = await body(req)
+    const change: Partial<Equipped> = {}
+    for (const key of ['board', 'piece', 'colour', 'effect'] as const) if (key in b) Object.assign(change, { [key]: b[key] })
+    const result = await equip(env.DB, me.id, change)
+    if (result === 'not_owned') throw new HttpError(403, 'not_owned')
+    if (result === 'unknown') throw invalid()
+    return json(await getWallet(env.DB, me.id) satisfies Wallet)
   }
   if (ROUTES[path]) return json({ error: 'invalid' } satisfies ApiError, 405, { allow: ROUTES[path] })
   return json({ error: 'invalid' } satisfies ApiError, 404)
