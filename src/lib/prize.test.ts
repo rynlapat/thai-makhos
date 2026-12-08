@@ -26,6 +26,10 @@ test('cpu win while offline says so', () => {
   expect(cpuPrize(null, 'easy')).toBe('ออฟไลน์อยู่ เลยไม่ได้เหรียญ')
 })
 
+test('cpu win without a name asks for one', () => {
+  expect(cpuPrize(null, 'easy', false)).toBe('ตั้งชื่อก่อนถึงจะได้เหรียญ')
+})
+
 test('cpu cap already full pays nothing', () => {
   expect(cpuPrize(0, 'hard')).toBe('วันนี้ได้เหรียญจากเล่นกับคอมครบ 100 แล้ว')
 })

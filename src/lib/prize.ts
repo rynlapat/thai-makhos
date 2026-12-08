@@ -11,7 +11,8 @@ export function onlinePrize(a: Award | null): string | null {
   return a.coins > 0 ? `+${a.coins} เหรียญ (${CAPPED})` : 'วันนี้ได้เหรียญจากออนไลน์ครบ 300 แล้ว'
 }
 
-export function cpuPrize(granted: number | null, level: Level): string | null {
+export function cpuPrize(granted: number | null, level: Level, named = true): string | null {
+  if (!named) return 'ตั้งชื่อก่อนถึงจะได้เหรียญ'
   if (granted === null) return 'ออฟไลน์อยู่ เลยไม่ได้เหรียญ'
   if (granted === 0) return 'วันนี้ได้เหรียญจากเล่นกับคอมครบ 100 แล้ว'
   return granted < CPU_COINS[level] ? `+${granted} เหรียญ (${CAPPED})` : `+${granted} เหรียญ`

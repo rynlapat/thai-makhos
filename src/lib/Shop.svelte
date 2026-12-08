@@ -67,7 +67,7 @@
     message = null
     const r = await session.equip(change)
     if (r === 'ok') return
-    message = OFFLINE
+    message = r === 'not_owned' ? 'ยังไม่มีของชิ้นนี้' : OFFLINE
     if (r === 'not_owned') void session.loadWallet()
   }
 </script>

@@ -76,7 +76,7 @@
     prize = null
     untrack(() =>
       session.reportCpuWin(l).then(n => {
-        if (reported === s) prize = cpuPrize(n, l)
+        if (reported === s) prize = cpuPrize(n, l, session.token !== null)
       }),
     )
   })

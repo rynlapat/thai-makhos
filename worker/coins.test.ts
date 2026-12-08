@@ -1,8 +1,8 @@
-import { env, runInDurableObject, SELF } from 'cloudflare:test'
+import { env, runDurableObjectAlarm, runInDurableObject, SELF } from 'cloudflare:test'
 import { expect, test } from 'vitest'
 import { sq } from '../shared/board'
 import { thaiDay } from '../shared/coins'
-import type { RoomView, ServerMsg, Wallet } from '../shared/protocol'
+import { AWAY_MS, type RoomView, type ServerMsg, type Wallet } from '../shared/protocol'
 import { newGame } from '../shared/rules'
 import { stateFrom } from '../shared/testing'
 import type { Room } from './room'
@@ -50,6 +50,24 @@ test('a win by resignation after 10 plies pays the winner 30 and the loser nothi
   expect((await ended(a)).award).toEqual({ coins: 30, why: 'ok' })
   expect((await ended(b)).award).toEqual({ coins: 0, why: 'none' })
   expect([await coins(tokenA), await coins(tokenB)]).toEqual([30, 0])
+})
+
+test('a win by the 60 s disconnect after 10 plies pays the remaining player 30', async () => {
+  const { id, a, b, tokenA, tokenB } = await pair()
+  await setGame(id, played(10))
+  a.ws.close(1000)
+  await nextView(b, v => v.players.south!.online === false)
+  await runInDurableObject(stub(id), async (_room, state) => {
+    const t = (await state.storage.get<Table>('table'))!
+    const south = t.seats.find(s => s.side === 'south')!
+    south.awaySince = south.awaySince! - AWAY_MS
+    await state.storage.put('table', t)
+  })
+  expect(await runDurableObjectAlarm(stub(id))).toBe(true)
+  const v = await ended(b)
+  expect(v.result).toEqual({ winner: 'north', reason: 'left', plies: 10 })
+  expect(v.award).toEqual({ coins: 30, why: 'ok' })
+  expect([await coins(tokenA), await coins(tokenB)]).toEqual([0, 30])
 })
 
 test('losing by the rules pays 10', async () => {
