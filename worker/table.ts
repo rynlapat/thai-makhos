@@ -1,9 +1,10 @@
 import { other, type Side } from '../shared/board'
-import { AWAY_MS, CHAT_GAP_MS, CHAT_KEEP, CHAT_MAX, type ChatLine, type ClientMsg, type EndReason, type ErrorCode, type GameResult, EMOTE_GAP_MS, IDLE_CLAIM_MS, type Phase, type Profile, type RoomView, type ServerMsg, textLength } from '../shared/protocol'
+import type { Look } from '../shared/catalog'
+import { type Award, AWAY_MS, CHAT_GAP_MS, CHAT_KEEP, CHAT_MAX, type ChatLine, type ClientMsg, type EndReason, type ErrorCode, type GameResult, EMOTE_GAP_MS, IDLE_CLAIM_MS, type Phase, type Profile, type RoomView, type ServerMsg, textLength } from '../shared/protocol'
 import { applyMove, type GameState, legalMoves, type Move, newGame, result, sameMove } from '../shared/rules'
 
 export interface RoomConfig { id: string; locked: boolean; pin: string | null; quick: boolean }
-export interface Seat { id: number; name: string; avatar: string; side: Side; online: boolean; awaySince: number | null; lastChat: number; lastEmote: number }
+export interface Seat { id: number; name: string; avatar: string; side: Side; look: Look; online: boolean; awaySince: number | null; lastChat: number; lastEmote: number }
 export interface Table extends RoomConfig {
   seats: Seat[]
   phase: Phase
@@ -11,6 +12,7 @@ export interface Table extends RoomConfig {
   lastMove: Move | null
   turnSince: number
   result: GameResult | null
+  award: Partial<Record<Side, Award>> | null
   drawOffer: Side | null
   rematch: Side[]
   chat: ChatLine[]
@@ -27,6 +29,7 @@ export const newTable = (cfg: RoomConfig, now: number): Table => ({
   lastMove: null,
   turnSince: now,
   result: null,
+  award: null,
   drawOffer: null,
   rematch: [],
   chat: [],
@@ -40,6 +43,7 @@ function start(t: Table, now: number, rng: () => number): void {
   t.turnSince = now
   t.lastMove = null
   t.result = null
+  t.award = null
   t.drawOffer = null
   t.rematch = []
   for (const s of t.seats) if (!s.online) s.awaySince = now
@@ -61,7 +65,7 @@ export function seat(t: Table, p: Profile, now: number, rng: () => number): Side
   }
   if (t.phase !== 'waiting' || t.seats.length >= 2) return 'full'
   const side: Side = t.seats.length === 0 ? 'south' : 'north'
-  t.seats.push({ id: p.id, name: p.name, avatar: p.avatar, side, online: true, awaySince: null, lastChat: Number.MIN_SAFE_INTEGER, lastEmote: Number.MIN_SAFE_INTEGER })
+  t.seats.push({ id: p.id, name: p.name, avatar: p.avatar, side, look: p.look, online: true, awaySince: null, lastChat: Number.MIN_SAFE_INTEGER, lastEmote: Number.MIN_SAFE_INTEGER })
   if (t.seats.length === 2) start(t, now, rng)
   return side
 }
@@ -167,10 +171,10 @@ export function wakeAt(t: Table): number | null {
 
 export function viewFor(t: Table, side: Side, now: number): RoomView {
   const players: RoomView['players'] = {}
-  for (const s of t.seats) players[s.side] = { name: s.name, avatar: s.avatar, online: s.online, awaySince: s.awaySince }
+  for (const s of t.seats) players[s.side] = { name: s.name, avatar: s.avatar, online: s.online, awaySince: s.awaySince, look: s.look }
   return {
     id: t.id, you: side, phase: t.phase, locked: t.locked, pin: t.pin, quick: t.quick, players,
-    game: t.game, lastMove: t.lastMove, turnSince: t.turnSince, result: t.result,
+    game: t.game, lastMove: t.lastMove, turnSince: t.turnSince, result: t.result, award: t.award?.[side] ?? null,
     drawOffer: t.drawOffer, rematch: t.rematch, chat: t.chat, serverNow: now,
   }
 }

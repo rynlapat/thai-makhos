@@ -6,7 +6,7 @@ import { stateFrom } from '../../shared/testing'
 import { OnlineGame } from './online.svelte'
 import type { LinkStatus } from './socket'
 
-const player = (over = {}) => ({ name: 'x', avatar: '🙂', online: true, awaySince: null, ...over })
+const player = (over = {}) => ({ name: 'x', avatar: '🙂', online: true, awaySince: null, look: { piece: 'bottlecap', colour: 'green' as const, effect: null }, ...over })
 
 function view(over: Partial<RoomView> = {}): RoomView {
   return {
@@ -21,6 +21,7 @@ function view(over: Partial<RoomView> = {}): RoomView {
     lastMove: null,
     turnSince: 0,
     result: null,
+    award: null,
     drawOffer: null,
     rematch: [],
     chat: [],

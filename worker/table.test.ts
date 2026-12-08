@@ -233,5 +233,5 @@ test('views show each player their own side', () => {
   const v = viewFor(t, 'north', 7)
   expect([v.you, v.players.south!.name, v.serverNow, v.pin]).toEqual(['north', 'มิว', 7, null])
   drop(t, 'south', 3)
-  expect(viewFor(t, 'north', 7).players.south).toEqual({ name: 'มิว', avatar: '🧒', online: false, awaySince: 3 })
+  expect(viewFor(t, 'north', 7).players.south).toEqual({ name: 'มิว', avatar: '🧒', online: false, awaySince: 3, look })
 })

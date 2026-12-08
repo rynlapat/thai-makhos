@@ -1,7 +1,8 @@
-import { env, SELF } from 'cloudflare:test'
+import { env, runInDurableObject, SELF } from 'cloudflare:test'
 import { type ClientMsg, newRoomId, type RegisterResponse, type ServerMsg } from '../shared/protocol'
+import type { GameState } from '../shared/rules'
 import { hashToken } from './auth'
-import type { RoomConfig } from './table'
+import type { RoomConfig, Table } from './table'
 
 export interface TestSocket {
   ws: WebSocket
@@ -28,6 +29,14 @@ export async function makeRoom(cfg: Partial<RoomConfig> = {}): Promise<string> {
   const id = newRoomId()
   await env.ROOM.get(env.ROOM.idFromName(id)).init({ id, locked: false, pin: null, quick: false, ...cfg })
   return id
+}
+
+export async function setGame(id: string, game: GameState): Promise<void> {
+  await runInDurableObject(env.ROOM.get(env.ROOM.idFromName(id)), async (_room, state) => {
+    const t = (await state.storage.get<Table>('table'))!
+    t.game = game
+    await state.storage.put('table', t)
+  })
 }
 
 export async function connect(id: string, token: string, pin?: string): Promise<TestSocket> {

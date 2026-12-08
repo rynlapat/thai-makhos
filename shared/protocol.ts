@@ -49,7 +49,8 @@ export type Phase = 'waiting' | 'playing' | 'over'
 export type EndReason = 'rules' | 'resign' | 'left' | 'claim' | 'agreed'
 export interface GameResult { winner: Side | 'draw'; reason: EndReason; plies: number }
 export interface ChatLine { n: number; side: Side; text: string }
-export interface PlayerView { name: string; avatar: string; online: boolean; awaySince: number | null }
+export interface Award { coins: number; why: 'ok' | 'capped' | 'short' | 'none' }
+export interface PlayerView { name: string; avatar: string; online: boolean; awaySince: number | null; look: Look }
 export interface RoomView {
   id: string
   you: Side
@@ -62,6 +63,7 @@ export interface RoomView {
   lastMove: Move | null
   turnSince: number
   result: GameResult | null
+  award: Award | null
   drawOffer: Side | null
   rematch: Side[]
   chat: ChatLine[]
