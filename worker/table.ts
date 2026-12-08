@@ -1,5 +1,5 @@
 import { other, type Side } from '../shared/board'
-import { type ChatLine, type ClientMsg, type EndReason, type ErrorCode, type GameResult, IDLE_CLAIM_MS, type Phase, type Profile, type ServerMsg } from '../shared/protocol'
+import { AWAY_MS, CHAT_GAP_MS, CHAT_KEEP, CHAT_MAX, type ChatLine, type ClientMsg, type EndReason, type ErrorCode, type GameResult, EMOTE_GAP_MS, IDLE_CLAIM_MS, type Phase, type Profile, type RoomView, type ServerMsg, textLength } from '../shared/protocol'
 import { applyMove, type GameState, legalMoves, type Move, newGame, result, sameMove } from '../shared/rules'
 
 export interface RoomConfig { id: string; locked: boolean; pin: string | null; quick: boolean }
@@ -60,7 +60,7 @@ export function seat(t: Table, p: Profile, now: number, rng: () => number): Side
   }
   if (t.phase !== 'waiting' || t.seats.length >= 2) return 'full'
   const side: Side = t.seats.length === 0 ? 'south' : 'north'
-  t.seats.push({ id: p.id, name: p.name, avatar: p.avatar, side, online: true, awaySince: null, lastChat: 0, lastEmote: 0 })
+  t.seats.push({ id: p.id, name: p.name, avatar: p.avatar, side, online: true, awaySince: null, lastChat: Number.MIN_SAFE_INTEGER, lastEmote: Number.MIN_SAFE_INTEGER })
   if (t.seats.length === 2) start(t, now, rng)
   return side
 }
@@ -116,7 +116,60 @@ export function act(t: Table, side: Side, msg: ClientMsg, now: number, rng: () =
       if (!t.rematch.includes(side)) t.rematch.push(side)
       if (t.rematch.length === 2) start(t, now, rng)
       return { changed: true }
+    case 'emote': {
+      const me = t.seats.find(s => s.side === side)!
+      if (now - me.lastEmote < EMOTE_GAP_MS) return { changed: false }
+      me.lastEmote = now
+      return { changed: false, relay: { t: 'emote', side, e: msg.e } }
+    }
+    case 'chat': {
+      const text = msg.text.trim()
+      if (text === '') return { changed: false }
+      if (textLength(text) > CHAT_MAX) return no('too_long')
+      const me = t.seats.find(s => s.side === side)!
+      if (now - me.lastChat < CHAT_GAP_MS) return no('too_fast')
+      t.chat = [...t.chat, { n: ++t.chatSeq, side, text }].slice(-CHAT_KEEP)
+      me.lastChat = now
+      return { changed: true }
+    }
+    case 'leave':
+      if (playing) finish(t, other(side), 'resign')
+      t.seats = t.seats.filter(s => s.side !== side)
+      return { changed: true }
     default:
       return no('not_now')
+  }
+}
+
+export function drop(t: Table, side: Side, now: number): void {
+  const s = t.seats.find(x => x.side === side)
+  if (!s) return
+  s.online = false
+  s.awaySince = now
+}
+
+export function expire(t: Table, now: number): void {
+  const gone = t.seats
+    .filter(s => s.awaySince !== null && now - s.awaySince >= AWAY_MS)
+    .sort((a, b) => a.awaySince! - b.awaySince!)
+  for (const s of gone) {
+    if (t.phase === 'playing') finish(t, other(s.side), 'left')
+    t.seats = t.seats.filter(x => x !== s)
+  }
+}
+
+export function wakeAt(t: Table): number | null {
+  if (t.seats.length === 0) return t.createdAt + AWAY_MS
+  const away = t.seats.flatMap(s => (s.awaySince === null ? [] : [s.awaySince]))
+  return away.length ? Math.min(...away) + AWAY_MS : null
+}
+
+export function viewFor(t: Table, side: Side, now: number): RoomView {
+  const players: RoomView['players'] = {}
+  for (const s of t.seats) players[s.side] = { name: s.name, avatar: s.avatar, online: s.online, awaySince: s.awaySince }
+  return {
+    id: t.id, you: side, phase: t.phase, locked: t.locked, pin: t.pin, quick: t.quick, players,
+    game: t.game, lastMove: t.lastMove, turnSince: t.turnSince, result: t.result,
+    drawOffer: t.drawOffer, rematch: t.rematch, chat: t.chat, serverNow: now,
   }
 }
