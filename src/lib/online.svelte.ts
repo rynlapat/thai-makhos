@@ -182,8 +182,11 @@ export class OnlineGame implements BoardGame {
       if (this.#playing() && this.state.turn !== this.me) this.lifted = m.sq
     } else if (m.t === 'emote') this.#bubble(m.side, m.e)
     else {
+      if (this.sending && (m.code === 'illegal' || m.code === 'not_your_turn')) {
+        this.#clearSelection()
+        this.#send({ t: 'lift', sq: null })
+      }
       this.sending = false
-      this.#clearSelection()
       const id = ++this.#errorId
       this.error = ERRORS[m.code]
       void this.#wait(2500).then(() => {
@@ -195,16 +198,16 @@ export class OnlineGame implements BoardGame {
   #onView(v: RoomView): void {
     const prev = this.view
     this.#skew = v.serverNow - this.#now()
-    this.sending = false
-    if (prev?.phase === 'over' && v.phase === 'playing') {
-      this.muted = false
+    const pg = prev?.game
+    const moved = !pg || !v.game || v.game.plies !== pg.plies || v.game.turn !== pg.turn || v.phase !== prev.phase
+    if (moved) this.sending = false
+    if (prev?.phase === 'over' && v.phase === 'playing') this.muted = false
+    if (!pg || !v.game || v.game.plies !== pg.plies || v.phase !== prev.phase) {
       this.lifted = null
       this.#clearSelection()
     }
-    if (prev?.game && v.game && v.game.plies === prev.game.plies + 1) {
-      if (v.lastMove) for (const [side, e] of Object.entries(autoEmotes(prev.game, v.lastMove)) as [Side, Emote][]) this.#bubble(side, e)
-      this.lifted = null
-      this.#clearSelection()
+    if (pg && v.game && v.game.plies === pg.plies + 1 && v.lastMove) {
+      for (const [side, e] of Object.entries(autoEmotes(pg, v.lastMove)) as [Side, Emote][]) this.#bubble(side, e)
     }
     this.view = v
   }

@@ -114,8 +114,7 @@ test('claimable after three idle minutes on the opponent turn', () => {
   expect(game.claimable()).toBe(false)
   t = 5_000 + IDLE_CLAIM_MS
   expect(game.claimable()).toBe(true)
-  deliver({ t: 'view', view: view({ ...base, players: { south: player({ online: false }), north: player() } }) })
-  t = 5_000 + IDLE_CLAIM_MS
+  deliver({ t: 'view', view: view({ ...base, serverNow: 10_000 + IDLE_CLAIM_MS, players: { south: player({ online: false }), north: player() } }) })
   expect(game.claimable()).toBe(false)
 })
 
@@ -140,4 +139,33 @@ test('clicks are ignored while the link is retrying', () => {
   status('retrying', 1006)
   game.click(sq(6, 1))
   expect(sent).toEqual([])
+})
+
+test('a chat error keeps the selection', () => {
+  const { game, sent, deliver } = setup()
+  game.click(sq(6, 1))
+  deliver({ t: 'error', code: 'too_fast' })
+  expect(game.selected).toBe(sq(6, 1))
+  expect(game.partial).toEqual([])
+  expect(sent).toEqual([{ t: 'lift', sq: sq(6, 1) }])
+})
+
+test('an illegal reply to a sent move clears the selection and the lift', () => {
+  const { game, sent, deliver } = setup()
+  game.click(sq(6, 1))
+  game.click(sq(5, 0))
+  deliver({ t: 'error', code: 'illegal' })
+  expect(game.selected).toBeNull()
+  expect(game.partial).toEqual([])
+  expect(sent.at(-1)).toEqual({ t: 'lift', sq: null })
+})
+
+test('a chat-only view keeps sending locked', () => {
+  const { game, sent, deliver } = setup()
+  game.click(sq(6, 1))
+  game.click(sq(5, 0))
+  deliver({ t: 'view', view: view({ chat: [{ n: 1, side: 'north', text: 'hi' }] }) })
+  expect(game.sending).toBe(true)
+  game.click(sq(6, 1))
+  expect(sent).toHaveLength(2)
 })

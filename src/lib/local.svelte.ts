@@ -52,6 +52,7 @@ export class LocalGame implements BoardGame {
   }
 
   targets(): number[] {
+    if (this.selected === null) return this.movable()
     return targetsFrom(legalMoves(this.state), this.selected, this.partial)
   }
 
