@@ -134,8 +134,13 @@
 
   @media (min-width: 900px) {
     .table {
-      --side: minmax(0, 1fr);
-      grid-template-columns: var(--side) min(640px, 100dvh - 64px) var(--side);
+      width: clamp(360px, 100dvh - 280px, 640px);
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .table {
+      grid-template-columns: minmax(0, 1fr) min(640px, 100dvh - 64px) minmax(0, 1fr);
       align-items: stretch;
       gap: 28px;
       width: auto;
