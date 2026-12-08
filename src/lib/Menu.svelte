@@ -4,7 +4,12 @@
   import Cap from './Cap.svelte'
   import { PERSONAS } from './personas'
 
-  let { onpick, ononline }: { onpick: (level: Level) => void; ononline: () => void } = $props()
+  let {
+    coins,
+    onpick,
+    ononline,
+    onshop,
+  }: { coins: number | null; onpick: (level: Level) => void; ononline: () => void; onshop: () => void } = $props()
 
   const LEVELS: { level: Level; label: string; pips: number }[] = [
     { level: 'easy', label: 'ง่าย', pips: 1 },
@@ -14,6 +19,7 @@
 </script>
 
 <main class="menu">
+  {#if coins !== null}<span class="coins">🪙 {coins}</span>{/if}
   <header>
     <div class="caps" aria-hidden="true">
       <span class="cap red"><Cap look={CPU_LOOK} /></span>
@@ -42,7 +48,10 @@
     </div>
   </section>
 
-  <button class="online" onclick={ononline}>เล่นออนไลน์</button>
+  <div class="more">
+    <button class="online" onclick={ononline}>เล่นออนไลน์</button>
+    <button class="shop" onclick={onshop}>ร้านค้า</button>
+  </div>
 </main>
 
 <style>
@@ -54,6 +63,17 @@
     min-height: 100dvh;
     margin: 0 auto;
     padding: 40px 0;
+    position: relative;
+  }
+
+  .coins {
+    position: absolute;
+    top: max(14px, env(safe-area-inset-top));
+    right: 0;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: #0000002e;
+    font-weight: 700;
   }
 
   header {
@@ -200,6 +220,27 @@
     font-size: 1.15rem;
     font-weight: 700;
     transition: transform 0.12s;
+  }
+
+  .more {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+  }
+
+  .more .online {
+    width: 100%;
+  }
+
+  .shop {
+    min-height: 44px;
+    padding: 8px 24px;
+    border: 0;
+    border-radius: 999px;
+    background: #0000002e;
+    box-shadow: inset 0 0 0 1px #ffffff1f;
+    font-size: 0.95rem;
+    font-weight: 600;
   }
 
   .online:active {

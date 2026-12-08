@@ -95,6 +95,11 @@
     }
   })
 
+  const paid = $derived(!!game?.view?.award)
+  $effect(() => {
+    if (paid) untrack(() => void session.loadWallet())
+  })
+
   onDestroy(leave)
 
   untrack(() => invite && join(invite.id, invite.pin, false))

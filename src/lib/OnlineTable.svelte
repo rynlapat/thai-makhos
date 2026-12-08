@@ -9,6 +9,7 @@
   import type { OnlineGame } from './online.svelte'
   import { onlineReason } from './outcome'
   import PlayerBar from './PlayerBar.svelte'
+  import { onlinePrize } from './prize'
   import type { Session } from './session.svelte'
   import { looksFor } from './skins'
 
@@ -143,6 +144,7 @@
     outcome={game.outcome}
     reason={onlineReason(game.view.result, game.me, game.state)}
     {note}
+    prize={onlinePrize(game.view.award)}
     rematchLabel="เอาอีกตา"
     menuLabel="กลับห้องรวม"
     rematchDisabled={gone || asked.includes(game.me) || !online}

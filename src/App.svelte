@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { tick } from 'svelte'
+  import { tick, untrack } from 'svelte'
   import type { Level } from '../shared/ai'
   import { CPU_LOOK } from '../shared/catalog'
+  import type { GameState } from '../shared/rules'
   import Board from './lib/Board.svelte'
   import { workerMover } from './lib/ai-client'
   import EmoteBar from './lib/EmoteBar.svelte'
@@ -13,8 +14,10 @@
   import { outcomeReason } from './lib/outcome'
   import { PERSONAS, PLAYER } from './lib/personas'
   import PlayerBar from './lib/PlayerBar.svelte'
+  import { cpuPrize } from './lib/prize'
   import { parseInvite } from './lib/rooms'
   import { browserStorage, Session } from './lib/session.svelte'
+  import Shop from './lib/Shop.svelte'
   import { looksFor } from './lib/skins'
 
   const mover = workerMover()
@@ -34,7 +37,24 @@
   let invite = $state(opened)
   let online = $state(opened !== null)
   let notice = $state<string | null>(null)
-  const needsIdentity = $derived(session.needsName || (online && !session.token))
+  let shopping = $state(false)
+  let bonus = $state(false)
+  const needsIdentity = $derived(session.needsName || ((online || shopping) && !session.token))
+
+  $effect(() => {
+    if (!session.token) return
+    untrack(() =>
+      session.checkIn().then(n => {
+        if (n > 0) bonus = true
+      }),
+    )
+  })
+
+  $effect(() => {
+    if (!bonus) return
+    const t = setTimeout(() => (bonus = false), 3000)
+    return () => clearTimeout(t)
+  })
 
   $effect(() => {
     if (online && !needsIdentity) invite = null
@@ -45,6 +65,21 @@
   let confirming = $state<'resign' | 'menu' | null>(null)
   let resignButton = $state<HTMLButtonElement>()
   let menuButton = $state<HTMLButtonElement>()
+  let prize = $state<string | null>(null)
+  let reported: GameState | null = null
+
+  $effect(() => {
+    if (!game || game.outcome !== 'win' || game.state === reported) return
+    const s = game.state
+    const l = level
+    reported = s
+    prize = null
+    untrack(() =>
+      session.reportCpuWin(l).then(n => {
+        if (reported === s) prize = cpuPrize(n, l)
+      }),
+    )
+  })
 
   const focus = (el: HTMLElement) => el.focus()
 
@@ -57,6 +92,7 @@
 
   function offline(): void {
     online = false
+    shopping = false
     invite = null
     notice = null
   }
@@ -128,17 +164,46 @@
     </div>
   </main>
   {#if game.outcome}
-    <GameOver outcome={game.outcome} reason={outcomeReason(game.state, game.resigned)} onrematch={rematch} onmenu={leave} />
+    <GameOver
+      outcome={game.outcome}
+      reason={outcomeReason(game.state, game.resigned)}
+      prize={game.outcome === 'win' ? prize : null}
+      onrematch={rematch}
+      onmenu={leave}
+    />
   {/if}
 {:else if needsIdentity}
   <Identity {session} {notice} onback={offline} />
 {:else if online}
   <OnlinePlay {session} {invite} onexit={offline} oncomputer={() => (offline(), play(level))} onexpired={t => (notice = t)} />
+{:else if shopping}
+  <Shop {session} onclose={() => (shopping = false)} />
 {:else}
-  <Menu onpick={play} ononline={() => (online = true)} />
+  <Menu
+    coins={session.wallet?.coins ?? null}
+    onpick={play}
+    ononline={() => (online = true)}
+    onshop={() => (shopping = true)}
+  />
 {/if}
+{#if bonus}<p class="bonus" role="status">โบนัสรายวัน +20 🪙</p>{/if}
 
 <style>
+  .bonus {
+    position: fixed;
+    top: max(16px, env(safe-area-inset-top));
+    left: 50%;
+    z-index: 20;
+    padding: 8px 18px;
+    border-radius: 999px;
+    background: var(--text);
+    box-shadow: 0 6px 16px #00000073;
+    color: var(--ink);
+    font-weight: 700;
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+
   .table {
     display: grid;
     gap: 12px;
