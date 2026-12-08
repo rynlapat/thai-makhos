@@ -4,9 +4,10 @@ import { AWAY_MS, CHAT_KEEP, type ClientMsg, IDLE_CLAIM_MS } from '../shared/pro
 import { stateFrom } from '../shared/testing'
 import { act, drop, expire, lobbyStatus, newTable, seat, viewFor, wakeAt } from './table'
 
-const A = { id: 1, name: 'มิว', avatar: '🧒' }
-const B = { id: 2, name: 'ต้น', avatar: '🧔' }
-const C = { id: 3, name: 'ฟ้า', avatar: '👧' }
+const look = { piece: 'bottlecap', colour: 'green', effect: null } as const
+const A = { id: 1, name: 'มิว', avatar: '🧒', look }
+const B = { id: 2, name: 'ต้น', avatar: '🧔', look }
+const C = { id: 3, name: 'ฟ้า', avatar: '👧', look }
 const cfg = { id: 'abcd2345', locked: false, pin: null, quick: false }
 const rng = () => 0.1
 
@@ -232,5 +233,5 @@ test('views show each player their own side', () => {
   const v = viewFor(t, 'north', 7)
   expect([v.you, v.players.south!.name, v.serverNow, v.pin]).toEqual(['north', 'มิว', 7, null])
   drop(t, 'south', 3)
-  expect(viewFor(t, 'north', 7).players.south).toEqual({ name: 'มิว', avatar: '🧒', online: false, awaySince: 3 })
+  expect(viewFor(t, 'north', 7).players.south).toEqual({ name: 'มิว', avatar: '🧒', online: false, awaySince: 3, look })
 })

@@ -1,8 +1,10 @@
 import { DurableObject } from 'cloudflare:workers'
 import { other, type Side } from '../shared/board'
+import { thaiDay } from '../shared/coins'
 import { CLOSE, parseClient, type Profile, type ServerMsg } from '../shared/protocol'
 import { lobbyOf } from './lobby'
 import { act, drop, expire, lobbyStatus, newTable, type RoomConfig, seat, type Table, viewFor, wakeAt } from './table'
+import { settle } from './wallet'
 
 interface Attachment { id: number; side: Side }
 
@@ -83,6 +85,15 @@ export class Room extends DurableObject<Env> {
   }
 
   async #commit(t: Table): Promise<void> {
+    if (t.result && t.award == null) {
+      await this.ctx.blockConcurrencyWhile(async () => {
+        t.award = {}
+        await this.ctx.storage.put('table', t)
+        await this.ctx.storage.sync()
+        t.award = await settle(this.env.DB, t, thaiDay(Date.now()))
+        await this.ctx.storage.put('table', t)
+      })
+    }
     const status = lobbyStatus(t)
     const tell = async () => {
       if (status === this.#lastStatus) return

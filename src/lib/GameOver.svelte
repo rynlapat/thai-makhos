@@ -3,6 +3,7 @@
     outcome,
     reason,
     note,
+    prize = null,
     rematchLabel = 'เล่นอีกตา',
     rematchDisabled = false,
     menuLabel = 'กลับเมนู',
@@ -12,6 +13,7 @@
     outcome: 'win' | 'lose' | 'draw'
     reason: string | null
     note?: string
+    prize?: string | null
     rematchLabel?: string
     rematchDisabled?: boolean
     menuLabel?: string
@@ -46,6 +48,7 @@
     <div class="head">
       <h2 id="game-over-title">{HEADINGS[outcome]}</h2>
       {#if reason}<p id="game-over-reason">{reason}</p>{/if}
+      {#if prize}<p class="prize">🪙 {prize}</p>{/if}
     </div>
     <div class="actions">
       {#if note}<p class="note" role="status">{note}</p>{/if}
@@ -125,6 +128,12 @@
     background: var(--text);
     color: var(--ink);
     font-weight: 700;
+  }
+
+  .prize {
+    font-weight: 700;
+    color: #ffe39a;
+    opacity: 1;
   }
 
   .note {

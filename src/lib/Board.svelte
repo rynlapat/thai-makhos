@@ -3,10 +3,13 @@
   import { fade } from 'svelte/transition'
   import { type Board, type Side, colOf, isDark, rowOf } from '../../shared/board'
   import { type GameState, type Move, legalMoves } from '../../shared/rules'
+  import type { Look } from '../../shared/catalog'
+  import Burst from './Burst.svelte'
   import Cap from './Cap.svelte'
   import type { BoardGame } from './picking'
+  import { boardVars, moverEffect } from './skins'
 
-  let { game, foe = 'คอม' }: { game: BoardGame; foe?: string } = $props()
+  let { game, foe = 'คอม', looks, skin }: { game: BoardGame; foe?: string; looks: Record<Side, Look>; skin: string } = $props()
 
   type Token = { id: number; sq: number; side: Side; king: boolean; delay: number }
 
@@ -28,6 +31,7 @@
   const forced = $derived(movable.length > 0 && legalMoves(game.state)[0].captured.length > 0)
   const last = $derived(game.lastMove ? [game.lastMove.from, game.lastMove.path[game.lastMove.path.length - 1]] : [])
   const trail = $derived(game.selected === null ? [] : [game.selected, ...game.partial])
+  const particle = $derived(moverEffect(game.state, game.lastMove, looks))
 
   const fresh = (board: Board): Token[] =>
     board.flatMap((p, sq) => (p ? [{ id: ids++, sq, side: p.side, king: p.king, delay: 0 }] : []))
@@ -92,7 +96,7 @@
   }
 </script>
 
-<div class="frame">
+<div class="frame" style={boardVars(skin)}>
   <div class="board">
     {#each SQUARES as d (d)}
       {@const s = at(d)}
@@ -127,11 +131,16 @@
             class:selected={game.selected === t.sq}
             class:lifted={game.lifted === t.sq}
           >
-            <Cap side={t.side === game.me ? 'south' : 'north'} king={t.king} />
+            <Cap look={looks[t.side]} king={t.king} />
           </div>
         </div>
       {/each}
     </div>
+    {#key game.state.plies}
+      {#if particle && game.lastMove && !still()}
+        <Burst {particle} at={game.lastMove.path} flip={game.me === 'north'} />
+      {/if}
+    {/key}
   </div>
 </div>
 

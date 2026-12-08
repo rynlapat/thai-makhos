@@ -1,4 +1,5 @@
 import type { Side } from './board'
+import type { Equipped, Look } from './catalog'
 import { type Emote, EMOTES } from './emotes'
 import type { GameState, Move } from './rules'
 
@@ -31,7 +32,9 @@ export const newRoomId = (): string => Array.from(crypto.getRandomValues(new Uin
 
 export const isPin = (x: unknown): x is string => typeof x === 'string' && /^\d{4}$/.test(x)
 
-export interface Profile { id: number; name: string; avatar: string }
+export interface Profile { id: number; name: string; avatar: string; look: Look }
+export interface Wallet { coins: number; owned: string[]; equipped: Equipped }
+export interface GrantResponse { granted: number; coins: number }
 export interface RegisterRequest { name: string; avatar: string }
 export interface RegisterResponse { token: string; profile: Profile }
 export interface MeResponse { profile: Profile }
@@ -40,13 +43,14 @@ export interface RoomsResponse { rooms: RoomSummary[] }
 export interface CreateRoomRequest { locked: boolean }
 export interface CreateRoomResponse { id: string; pin: string | null }
 export interface RoomIdResponse { id: string }
-export interface ApiError { error: 'invalid' | 'unauthorized' | 'not_found' }
+export interface ApiError { error: 'invalid' | 'unauthorized' | 'not_found' | 'poor' | 'owned' | 'not_owned' }
 
 export type Phase = 'waiting' | 'playing' | 'over'
 export type EndReason = 'rules' | 'resign' | 'left' | 'claim' | 'agreed'
 export interface GameResult { winner: Side | 'draw'; reason: EndReason; plies: number }
 export interface ChatLine { n: number; side: Side; text: string }
-export interface PlayerView { name: string; avatar: string; online: boolean; awaySince: number | null }
+export interface Award { coins: number; why: 'ok' | 'capped' | 'short' | 'none' }
+export interface PlayerView { name: string; avatar: string; online: boolean; awaySince: number | null; look: Look }
 export interface RoomView {
   id: string
   you: Side
@@ -59,6 +63,7 @@ export interface RoomView {
   lastMove: Move | null
   turnSince: number
   result: GameResult | null
+  award: Award | null
   drawOffer: Side | null
   rematch: Side[]
   chat: ChatLine[]
