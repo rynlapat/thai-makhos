@@ -107,3 +107,12 @@ test('an older bubble timer does not clear a newer emote', async () => {
   await flush()
   expect(g.bubbles.south).toBe('wai')
 })
+
+test('a failing mover still plays a random legal move', async () => {
+  const g = game({ rng: () => 0.9, mover: () => Promise.reject(new Error('worker died')) })
+  await flush()
+  expect(g.state.plies).toBe(1)
+  expect(g.state.turn).toBe('south')
+  expect(g.lastMove!.from).toBeLessThan(sq(3, 0))
+  expect(g.thinking).toBe(false)
+})

@@ -122,7 +122,12 @@ export class LocalGame {
   async #computer(): Promise<void> {
     const gen = this.#gen
     this.thinking = true
-    const [move] = await Promise.all([this.#mover(this.state, this.#level), this.#wait(500 + this.#rng() * 1000)])
+    const s = this.state
+    const pick = this.#mover(s, this.#level).catch(() => {
+      const moves = legalMoves(s)
+      return moves[Math.floor(this.#rng() * moves.length)]
+    })
+    const [move] = await Promise.all([pick, this.#wait(500 + this.#rng() * 1000)])
     if (gen !== this.#gen) return
     this.lifted = move.from
     await this.#wait(400)
