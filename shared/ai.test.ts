@@ -9,9 +9,9 @@ const randomMove = (s: GameState, rng: () => number) => {
   return ms[Math.floor(rng() * ms.length)]
 }
 
-function play(strong: Level, weak: Level, strongSide: Side, seed: number, depth?: number): boolean {
+function play(strong: Level, weak: Level, strongSide: Side, first: Side, seed: number, depth?: number): boolean {
   const rng = seeded(seed)
-  let s = newGame(strongSide)
+  let s = newGame(first)
   while (result(s) === null && s.plies < 200) {
     const level = s.turn === strongSide ? strong : weak
     s = applyMove(s, chooseMove(s, level, rng, level === 'easy' ? undefined : { depth }))
@@ -21,7 +21,7 @@ function play(strong: Level, weak: Level, strongSide: Side, seed: number, depth?
 
 function wins(strong: Level, depth?: number): number {
   let n = 0
-  for (let i = 0; i < 10; i++) if (play(strong, 'easy', i % 2 === 0 ? 'south' : 'north', 100 + i, depth)) n++
+  for (let i = 0; i < 10; i++) if (play(strong, 'easy', i % 2 === 0 ? 'south' : 'north', i % 4 < 2 ? 'south' : 'north', 100 + i, depth)) n++
   return n
 }
 
