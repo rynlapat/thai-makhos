@@ -1,4 +1,6 @@
-import type { MeResponse, Profile, RegisterResponse } from '../../shared/protocol'
+import type { Level } from '../../shared/ai'
+import { DEFAULT_EQUIPPED, type Equipped } from '../../shared/catalog'
+import type { GrantResponse, MeResponse, Profile, RegisterResponse, Wallet } from '../../shared/protocol'
 import { api } from './api'
 
 export interface KeyValue { get(k: string): string | null; set(k: string, v: string): void; remove(k: string): void }
@@ -32,10 +34,12 @@ export function browserStorage(open: () => Storage): KeyValue {
 
 const TOKEN = 'makhos.token'
 const PROFILE = 'makhos.profile'
+const WALLET = 'makhos.wallet'
 const LATER = 'makhos.later'
 
 export class Session {
   profile = $state.raw<Profile | null>(null)
+  wallet = $state.raw<Wallet | null>(null)
   #token = $state.raw<string | null>(null)
   #later = $state.raw(false)
   #fetch: typeof fetch
@@ -52,6 +56,16 @@ export class Session {
     } catch {
       this.#storage.remove(PROFILE)
     }
+    try {
+      const w = JSON.parse(this.#storage.get(WALLET) ?? 'null') as Wallet | null
+      this.wallet = this.#token && w && typeof w.coins === 'number' ? w : null
+    } catch {
+      this.#storage.remove(WALLET)
+    }
+  }
+
+  get equipped(): Equipped {
+    return this.wallet?.equipped ?? DEFAULT_EQUIPPED
   }
 
   get token(): string | null {
@@ -70,7 +84,9 @@ export class Session {
   forget(): void {
     this.#token = null
     this.profile = null
+    this.wallet = null
     this.#storage.remove(TOKEN)
+    this.#storage.remove(WALLET)
     this.#storage.remove(PROFILE)
   }
 
@@ -91,5 +107,51 @@ export class Session {
       this.profile = r.data.profile
       this.#storage.set(PROFILE, JSON.stringify(r.data.profile))
     } else if (r.status === 401) this.forget()
+  }
+
+  #setWallet(w: Wallet): void {
+    this.wallet = w
+    this.#storage.set(WALLET, JSON.stringify(w))
+  }
+
+  async loadWallet(): Promise<void> {
+    if (!this.#token) return
+    const r = await api<Wallet>(this.#fetch, '/api/wallet', {}, this.#token)
+    if (r.ok) this.#setWallet(r.data)
+    else if (r.status === 401) this.forget()
+  }
+
+  async checkIn(): Promise<number> {
+    if (!this.#token) return 0
+    const r = await api<GrantResponse>(this.#fetch, '/api/daily', { method: 'POST' }, this.#token)
+    if (!r.ok) return 0
+    await this.loadWallet()
+    return r.data.granted
+  }
+
+  async reportCpuWin(level: Level): Promise<number | null> {
+    if (!this.#token) return null
+    const r = await api<GrantResponse>(this.#fetch, '/api/coins/cpu', { method: 'POST', body: JSON.stringify({ level }) }, this.#token)
+    if (!r.ok) return null
+    if (this.wallet) this.#setWallet({ ...this.wallet, coins: r.data.coins })
+    return r.data.granted
+  }
+
+  async buy(item: string): Promise<'ok' | 'poor' | 'owned' | 'offline'> {
+    const r = await api<Wallet>(this.#fetch, '/api/shop/buy', { method: 'POST', body: JSON.stringify({ item }) }, this.#token)
+    if (r.ok) {
+      this.#setWallet(r.data)
+      return 'ok'
+    }
+    return r.status === 402 ? 'poor' : r.status === 409 ? 'owned' : 'offline'
+  }
+
+  async equip(change: Partial<Equipped>): Promise<'ok' | 'not_owned' | 'offline'> {
+    const r = await api<Wallet>(this.#fetch, '/api/shop/equip', { method: 'POST', body: JSON.stringify(change) }, this.#token)
+    if (r.ok) {
+      this.#setWallet(r.data)
+      return 'ok'
+    }
+    return r.status === 403 ? 'not_owned' : 'offline'
   }
 }
