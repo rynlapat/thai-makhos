@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { sq } from './board'
-import { applyMove, legalMoves, newGame } from './rules'
+import { DRAW_QUIET, applyMove, legalMoves, newGame, result } from './rules'
 import { boardFrom, boardRows, stateFrom } from './testing'
 
 test('initial position', () => {
@@ -84,4 +84,52 @@ test('boardFrom rejects bad input', () => {
   expect(() => boardFrom(['x.......', ...Array(7).fill('........')])).toThrow()
   expect(() => boardFrom(Array(7).fill('........'))).toThrow()
   expect(() => boardFrom(['.......', ...Array(7).fill('........')])).toThrow()
+})
+
+test('king slides any distance', () => {
+  const s = stateFrom(['.n......', '........', '........', '........', '...S....', '........', '........', '........'])
+  expect(legalMoves(s)).toHaveLength(13)
+})
+
+test('king captures at distance and lands right behind', () => {
+  const s = stateFrom(['........', '........', '........', '........', '...n....', '........', '........', 'S.......'])
+  expect(legalMoves(s)).toEqual([{ from: sq(7, 0), path: [sq(3, 4)], captured: [sq(4, 3)] }])
+})
+
+test('king cannot jump two pieces in a row', () => {
+  const s = stateFrom(['........', '........', '........', '....n...', '...n....', '........', '........', 'S.......'])
+  expect(legalMoves(s).every(m => m.captured.length === 0)).toBe(true)
+})
+
+test('king multi capture turns corners', () => {
+  const s = stateFrom(['........', '........', '........', '..n.....', '........', '..n.....', '........', 'S.......'])
+  expect(legalMoves(s)).toEqual([{ from: sq(7, 0), path: [sq(4, 3), sq(2, 1)], captured: [sq(5, 2), sq(3, 2)] }])
+})
+
+test('captured pieces vanish during the sequence', () => {
+  const s = stateFrom(['........', '........', '.S......', '..n.n...', '........', '..n.....', '........', '........'])
+  const moves = legalMoves(s)
+  expect(moves.map(m => m.path).sort()).toEqual([
+    [sq(4, 3), sq(2, 5), sq(6, 1)],
+    [sq(4, 3), sq(6, 1), sq(2, 5)],
+  ].sort())
+  for (const m of moves) expect(new Set(m.captured)).toEqual(new Set([sq(3, 2), sq(3, 4), sq(5, 2)]))
+})
+
+test('side with no pieces loses', () => {
+  expect(result(stateFrom(['........', '........', '........', '........', '........', '........', '........', 'n.......']))).toBe('north')
+})
+
+test('blocked side loses', () => {
+  expect(result(stateFrom(['.n.n....', '..s.....', '........', '........', '........', '........', '........', '........']))).toBe('north')
+})
+
+test('fifty quiet king moves is a draw and a man move resets it', () => {
+  const s = stateFrom(['.n......', '........', '........', '........', '...S....', '........', '........', '........'], 'south', DRAW_QUIET - 1)
+  const t = applyMove(s, legalMoves(s)[0])
+  expect(t.quiet).toBe(DRAW_QUIET)
+  expect(result(t)).toBe('draw')
+  const u = applyMove(t, legalMoves(t)[0])
+  expect(u.quiet).toBe(0)
+  expect(result(newGame('south'))).toBeNull()
 })

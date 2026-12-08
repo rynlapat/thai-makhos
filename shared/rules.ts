@@ -7,11 +7,21 @@ export const DRAW_QUIET = 50
 
 export const newGame = (first: Side): GameState => ({ board: initialBoard(), turn: first, quiet: 0, plies: 0 })
 
+const DIAGONALS = [[-1, -1], [-1, 1], [1, -1], [1, 1]]
+
 function simpleMoves(s: GameState): Move[] {
   const moves: Move[] = []
   const dr = s.turn === 'south' ? -1 : 1
   s.board.forEach((p, from) => {
-    if (!p || p.side !== s.turn || p.king) return
+    if (!p || p.side !== s.turn) return
+    if (p.king) {
+      for (const [kr, kc] of DIAGONALS) {
+        for (let r = rowOf(from) + kr, c = colOf(from) + kc; r >= 0 && r <= 7 && c >= 0 && c <= 7 && s.board[sq(r, c)] === null; r += kr, c += kc) {
+          moves.push({ from, path: [sq(r, c)], captured: [] })
+        }
+      }
+      return
+    }
     for (const dc of [-1, 1]) {
       const r = rowOf(from) + dr
       const c = colOf(from) + dc
@@ -41,15 +51,35 @@ function manJumps(board: Board, from: number, piece: Piece): Jump[] {
   return jumps
 }
 
+function kingJumps(board: Board, from: number, piece: Piece): Jump[] {
+  const jumps: Jump[] = []
+  for (const [dr, dc] of DIAGONALS) {
+    let r = rowOf(from) + dr
+    let c = colOf(from) + dc
+    while (r >= 0 && r <= 7 && c >= 0 && c <= 7 && board[sq(r, c)] === null) {
+      r += dr
+      c += dc
+    }
+    if (r < 0 || r > 7 || c < 0 || c > 7) continue
+    const target = board[sq(r, c)]
+    if (!target || target.side === piece.side) continue
+    const lr = r + dr
+    const lc = c + dc
+    if (lr >= 0 && lr <= 7 && lc >= 0 && lc <= 7 && board[sq(lr, lc)] === null) jumps.push({ over: sq(r, c), land: sq(lr, lc) })
+  }
+  return jumps
+}
+
 function captureMoves(s: GameState): Move[] {
   const out: Move[] = []
   s.board.forEach((piece, origin) => {
-    if (!piece || piece.side !== s.turn || piece.king) return
+    if (!piece || piece.side !== s.turn) return
+    const findJumps = piece.king ? kingJumps : manJumps
     const board = s.board.slice()
     board[origin] = null
     const walk = (at: number, path: number[], captured: number[]): void => {
-      const jumps = manJumps(board, at, piece)
-      if (jumps.length === 0 || (path.length > 0 && rowOf(at) === farRow(piece.side))) {
+      const jumps = findJumps(board, at, piece)
+      if (jumps.length === 0 || (!piece.king && path.length > 0 && rowOf(at) === farRow(piece.side))) {
         if (path.length > 0) out.push({ from: origin, path, captured })
         return
       }
@@ -83,3 +113,8 @@ export function applyMove(s: GameState, m: Move): GameState {
 
 export const sameMove = (a: Move, b: Move): boolean =>
   a.from === b.from && a.path.length === b.path.length && a.path.every((x, i) => x === b.path[i])
+
+export function result(s: GameState): Side | 'draw' | null {
+  if (legalMoves(s).length === 0) return other(s.turn)
+  return s.quiet >= DRAW_QUIET ? 'draw' : null
+}
