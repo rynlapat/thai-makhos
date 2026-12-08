@@ -3,7 +3,7 @@
   import { AVATARS } from '../../shared/protocol'
   import type { Session } from './session.svelte'
 
-  let { session, onback }: { session: Session; onback: () => void } = $props()
+  let { session, notice = null, onback }: { session: Session; notice?: string | null; onback: () => void } = $props()
 
   const ERRORS = { invalid: 'ชื่อนี้ใช้ไม่ได้ ลองชื่ออื่นนะ', offline: 'ต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง' }
   const first = untrack(() => session.needsName)
@@ -29,12 +29,13 @@
 
 <main class="identity">
   <h1>ตั้งชื่อเล่น</h1>
+  {#if notice}<p class="notice" role="alert">{notice}</p>{/if}
   <form onsubmit={submit}>
-    <label class="field">
-      <span>ชื่อเล่น</span>
-      <input bind:value={name} maxlength="64" autocomplete="nickname" aria-describedby="name-hint" required />
+    <div class="field">
+      <label for="name">ชื่อเล่น</label>
+      <input id="name" bind:value={name} maxlength="64" autocomplete="nickname" aria-describedby="name-hint" required />
       <small id="name-hint">1–16 ตัวอักษร</small>
-    </label>
+    </div>
     <fieldset>
       <legend>เลือกตัวการ์ตูน</legend>
       <div class="avatars">
@@ -148,6 +149,14 @@
   .avatar input:focus-visible + span {
     outline: 3px solid var(--glow);
     outline-offset: 2px;
+  }
+
+  .notice {
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: #d936363d;
+    box-shadow: inset 0 0 0 1px #ff9b9b40;
+    font-weight: 600;
   }
 
   .error {

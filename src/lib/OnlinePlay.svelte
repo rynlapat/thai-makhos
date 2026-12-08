@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte'
+  import { onDestroy, untrack } from 'svelte'
   import { CLOSE } from '../../shared/protocol'
   import Lobby from './Lobby.svelte'
   import { OnlineGame } from './online.svelte'
@@ -14,10 +14,17 @@
     invite,
     onexit,
     oncomputer,
-  }: { session: Session; invite: { id: string; pin: string | null } | null; onexit: () => void; oncomputer: () => void } = $props()
+    onexpired,
+  }: {
+    session: Session
+    invite: { id: string; pin: string | null } | null
+    onexit: () => void
+    oncomputer: () => void
+    onexpired: (text: string) => void
+  } = $props()
 
+  const EXPIRED = 'กุญแจเครื่องใช้ไม่ได้แล้ว ตั้งชื่อใหม่อีกครั้ง'
   const MESSAGES: Record<number, string> = {
-    [CLOSE.unauthorized]: 'กุญแจเครื่องใช้ไม่ได้แล้ว ตั้งชื่อใหม่อีกครั้ง',
     [CLOSE.wrongPin]: 'รหัสห้องไม่ถูกต้อง',
     [CLOSE.notFound]: 'ไม่พบห้องนี้ หรือห้องปิดไปแล้ว',
     [CLOSE.full]: 'ห้องนี้เต็มแล้ว',
@@ -29,11 +36,14 @@
   let game = $state<OnlineGame | null>(null)
   let quick = $state(false)
   let retried = false
+  let attempt = 0
   let message = $state<string | null>(null)
 
   function join(id: string, pin: string | null, q: boolean): void {
     const token = session.token
     if (!token) return
+    game?.leave()
+    attempt++
     message = null
     quick = q
     game = new OnlineGame({
@@ -44,8 +54,12 @@
   }
 
   async function rejoin(call: (token: string) => ReturnType<typeof quickMatch>, q: boolean): Promise<void> {
+    const n = ++attempt
     const r = session.token ? await call(session.token) : null
-    if (r?.ok) join(r.data.id, null, q)
+    if (n !== attempt) return
+    if (r?.ok) return join(r.data.id, null, q)
+    game = null
+    if (r?.status === 401) session.forget()
     else message = OFFLINE
   }
 
@@ -55,12 +69,13 @@
   }
 
   function leave(): void {
+    attempt++
     game?.leave()
     game = null
   }
 
   function room(): void {
-    leave()
+    game?.leave()
     void rejoin(t => createRoom(fetch, t, false), false)
   }
 
@@ -72,15 +87,20 @@
   $effect(() => {
     if (game?.link !== 'closed') return
     const code = game.closeCode ?? 0
-    game = null
     if (code === CLOSE.full && quick && !retried) {
       retried = true
       void rejoin(t => quickMatch(fetch, t), true)
       return
     }
+    game = null
     message = MESSAGES[code] ?? null
-    if (code === CLOSE.unauthorized) void session.refresh()
+    if (code === CLOSE.unauthorized) {
+      onexpired(EXPIRED)
+      session.forget()
+    }
   })
+
+  onDestroy(leave)
 
   untrack(() => invite && join(invite.id, invite.pin, false))
 </script>
@@ -88,7 +108,9 @@
 {#if !game}
   <Lobby {session} {message} onjoin={pick} {onexit} />
 {:else if !game.view || game.view.phase === 'waiting'}
-  <Waiting {game} {quick} onleave={leave} onroom={room} oncomputer={computer} />
+  {#key game}
+    <Waiting {game} {quick} onleave={leave} onroom={room} oncomputer={computer} />
+  {/key}
 {:else}
   <OnlineTable {game} {session} onleave={leave} />
 {/if}

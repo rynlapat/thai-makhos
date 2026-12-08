@@ -13,7 +13,7 @@
   import { PERSONAS, PLAYER } from './lib/personas'
   import PlayerBar from './lib/PlayerBar.svelte'
   import { parseInvite } from './lib/rooms'
-  import { Session } from './lib/session.svelte'
+  import { browserStorage, Session } from './lib/session.svelte'
 
   const mover = workerMover()
   const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
@@ -24,13 +24,19 @@
 
   const session = new Session({
     fetch: (...a) => fetch(...a),
-    storage: { get: k => localStorage.getItem(k), set: (k, v) => localStorage.setItem(k, v), remove: k => localStorage.removeItem(k) },
+    storage: browserStorage(() => localStorage),
   })
   void session.refresh()
-  let invite = $state(parseInvite(location.hash))
+  const opened = parseInvite(location.hash)
   if (location.hash) history.replaceState(null, '', location.pathname + location.search)
-  let online = $state(false)
-  const wantsOnline = $derived(online || invite !== null)
+  let invite = $state(opened)
+  let online = $state(opened !== null)
+  let notice = $state<string | null>(null)
+  const needsIdentity = $derived(session.needsName || (online && !session.token))
+
+  $effect(() => {
+    if (online && !needsIdentity) invite = null
+  })
 
   let game = $state<LocalGame | null>(null)
   let level = $state<Level>('easy')
@@ -50,6 +56,7 @@
   function offline(): void {
     online = false
     invite = null
+    notice = null
   }
 
   function confirm(): void {
@@ -121,10 +128,10 @@
   {#if game.outcome}
     <GameOver outcome={game.outcome} reason={outcomeReason(game.state, game.resigned)} onrematch={rematch} onmenu={leave} />
   {/if}
-{:else if session.needsName || (wantsOnline && !session.token)}
-  <Identity {session} onback={offline} />
-{:else if wantsOnline}
-  <OnlinePlay {session} {invite} onexit={offline} oncomputer={() => (offline(), play(level))} />
+{:else if needsIdentity}
+  <Identity {session} {notice} onback={offline} />
+{:else if online}
+  <OnlinePlay {session} {invite} onexit={offline} oncomputer={() => (offline(), play(level))} onexpired={t => (notice = t)} />
 {:else}
   <Menu onpick={play} ononline={() => (online = true)} />
 {/if}

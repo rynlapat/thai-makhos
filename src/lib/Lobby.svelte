@@ -45,6 +45,7 @@
     const r = await call(session.token)
     busy = false
     if (r.ok) ok(r.data)
+    else if (r.status === 401) session.forget()
     else error = r.status === 404 ? notFound : OFFLINE
   }
 

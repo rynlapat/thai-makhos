@@ -3,6 +3,33 @@ import { api } from './api'
 
 export interface KeyValue { get(k: string): string | null; set(k: string, v: string): void; remove(k: string): void }
 
+export function browserStorage(open: () => Storage): KeyValue {
+  const memory = new Map<string, string>()
+  return {
+    get(k) {
+      try {
+        return open().getItem(k)
+      } catch {
+        return memory.get(k) ?? null
+      }
+    },
+    set(k, v) {
+      try {
+        open().setItem(k, v)
+      } catch {
+        memory.set(k, v)
+      }
+    },
+    remove(k) {
+      try {
+        open().removeItem(k)
+      } catch {
+        memory.delete(k)
+      }
+    },
+  }
+}
+
 const TOKEN = 'makhos.token'
 const PROFILE = 'makhos.profile'
 const LATER = 'makhos.later'
@@ -40,6 +67,13 @@ export class Session {
     this.#storage.set(LATER, '1')
   }
 
+  forget(): void {
+    this.#token = null
+    this.profile = null
+    this.#storage.remove(TOKEN)
+    this.#storage.remove(PROFILE)
+  }
+
   async register(name: string, avatar: string): Promise<'ok' | 'invalid' | 'offline'> {
     const r = await api<RegisterResponse>(this.#fetch, '/api/players', { method: 'POST', body: JSON.stringify({ name, avatar }) })
     if (!r.ok) return r.status === 400 ? 'invalid' : 'offline'
@@ -56,11 +90,6 @@ export class Session {
     if (r.ok) {
       this.profile = r.data.profile
       this.#storage.set(PROFILE, JSON.stringify(r.data.profile))
-    } else if (r.status === 401) {
-      this.#token = null
-      this.profile = null
-      this.#storage.remove(TOKEN)
-      this.#storage.remove(PROFILE)
-    }
+    } else if (r.status === 401) this.forget()
   }
 }

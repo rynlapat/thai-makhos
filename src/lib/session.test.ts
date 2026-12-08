@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { Session, type KeyValue } from './session.svelte'
+import { browserStorage, Session, type KeyValue } from './session.svelte'
 
 const store = (): KeyValue & { m: Map<string, string> } => {
   const m = new Map<string, string>()
@@ -63,4 +63,38 @@ test('refresh keeps the cache on failure and updates on success', async () => {
   await s.refresh()
   expect(s.profile).toEqual(fresh)
   expect(JSON.parse(kv.get('makhos.profile')!)).toEqual(fresh)
+})
+
+test('forget drops the token and profile but keeps the skip choice', async () => {
+  const kv = store()
+  const s = new Session({ fetch: reply(201, { token: 'tok', profile }), storage: kv })
+  s.skip()
+  await s.register('มิว', '🧒')
+  s.forget()
+  expect(s.token).toBeNull()
+  expect(s.profile).toBeNull()
+  expect([...kv.m.keys()]).toEqual(['makhos.later'])
+})
+
+test('browserStorage falls back to memory when storage is blocked', () => {
+  const kv = browserStorage(() => {
+    throw new DOMException('blocked', 'SecurityError')
+  })
+  expect(kv.get('k')).toBeNull()
+  kv.set('k', 'v')
+  expect(kv.get('k')).toBe('v')
+  kv.remove('k')
+  expect(kv.get('k')).toBeNull()
+  expect(() => new Session({ fetch: reply(500, {}), storage: kv })).not.toThrow()
+})
+
+test('browserStorage uses the real storage when it works', () => {
+  const m = new Map<string, string>()
+  const real = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }
+  const kv = browserStorage(() => real as unknown as Storage)
+  kv.set('k', 'v')
+  expect(m.get('k')).toBe('v')
+  expect(kv.get('k')).toBe('v')
+  kv.remove('k')
+  expect(m.size).toBe(0)
 })
