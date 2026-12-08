@@ -15,7 +15,7 @@ test('register returns a token and the profile', async () => {
   expect(r.status).toBe(201)
   const body = (await r.json()) as RegisterResponse
   expect(body.token).toMatch(/^[0-9a-f]{64}$/)
-  expect(body.profile).toEqual({ id: expect.any(Number), name: 'มิว', avatar: '🧒' })
+  expect(body.profile).toEqual({ id: expect.any(Number), name: 'มิว', avatar: '🧒', look: { piece: 'bottlecap', colour: 'green', effect: null } })
   const me = await SELF.fetch(`${base}/me`, { headers: { authorization: `Bearer ${body.token}` } })
   expect(await me.json()).toEqual({ profile: body.profile })
   const anon = await SELF.fetch(`${base}/me`)

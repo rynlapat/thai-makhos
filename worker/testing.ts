@@ -1,5 +1,6 @@
 import { env, SELF } from 'cloudflare:test'
 import { type ClientMsg, newRoomId, type RegisterResponse, type ServerMsg } from '../shared/protocol'
+import { hashToken } from './auth'
 import type { RoomConfig } from './table'
 
 export interface TestSocket {
@@ -13,6 +14,14 @@ export async function register(name: string): Promise<string> {
   const r = await SELF.fetch('https://x/api/players', { method: 'POST', body: JSON.stringify({ name, avatar: '🙂' }) })
   if (r.status !== 201) throw new Error(`register ${name} failed: ${r.status} ${await r.text()}`)
   return ((await r.json()) as RegisterResponse).token
+}
+
+export async function setCoins(token: string, coins: number): Promise<void> {
+  await env.DB.prepare('UPDATE players SET coins = ? WHERE token_hash = ?').bind(coins, await hashToken(token)).run()
+}
+
+export async function playerId(token: string): Promise<number> {
+  return (await env.DB.prepare('SELECT id FROM players WHERE token_hash = ?').bind(await hashToken(token)).first<number>('id'))!
 }
 
 export async function makeRoom(cfg: Partial<RoomConfig> = {}): Promise<string> {

@@ -26,6 +26,8 @@ test('itemPrice and owns', () => {
   expect(itemPrice('piece:cat:green')).toBeNull()
   expect(itemPrice('board:nope')).toBeNull()
   expect(itemPrice('hat:x')).toBeNull()
+  for (const junk of ['piece:cat:orange:junk', 'board:neon:x', 'effect:fire:x', 'piece:cat', 'board', ''])
+    expect(itemPrice(junk)).toBeNull()
   expect(owns([], 'board:wood')).toBe(true)
   expect(owns([], 'board:neon')).toBe(false)
 })

@@ -1,6 +1,7 @@
 import { env, evictDurableObject, runDurableObjectAlarm, runInDurableObject, SELF } from 'cloudflare:test'
 import { expect, test } from 'vitest'
 import { other, type Side } from '../shared/board'
+import { CPU_LOOK } from '../shared/catalog'
 import { AWAY_MS, type ClientMsg, type RoomView, type ServerMsg } from '../shared/protocol'
 import { type GameState, legalMoves } from '../shared/rules'
 import type { Lobby } from './lobby'
@@ -179,7 +180,7 @@ test('a failed create does not bring back a room removed meanwhile', async () =>
         },
       },
     })
-    await expect(instance.create({ id: 9, name: 'ฟ้า', avatar: '👧' }, false, false)).rejects.toThrow('init failed')
+    await expect(instance.create({ id: 9, name: 'ฟ้า', avatar: '👧', look: CPU_LOOK }, false, false)).rejects.toThrow('init failed')
     expect(await state.storage.get('rooms')).toEqual({})
   })
 })

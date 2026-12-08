@@ -69,11 +69,11 @@ export const effectItem = (id: string) => `effect:${id}`
 
 export function itemPrice(item: string): number | null {
   const [kind, id, colour] = item.split(':')
-  if (kind === 'board' && colour === undefined) return BOARDS.find((b) => b.id === id)?.price ?? null
-  if (kind === 'effect' && colour === undefined) return EFFECTS.find((e) => e.id === id)?.price ?? null
+  if (kind === 'board' && item === boardItem(id)) return BOARDS.find((b) => b.id === id)?.price ?? null
+  if (kind === 'effect' && item === effectItem(id)) return EFFECTS.find((e) => e.id === id)?.price ?? null
   if (kind === 'piece') {
     const p = PIECES.find((p) => p.id === id)
-    if (!p || !p.colours.includes(colour as ColourId)) return null
+    if (!p || !p.colours.includes(colour as ColourId) || item !== pieceItem(id, colour as ColourId)) return null
     return p.free.includes(colour as ColourId) ? 0 : p.price
   }
   return null
