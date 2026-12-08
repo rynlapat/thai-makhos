@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Level } from '../../shared/ai'
+  import { CPU_LOOK, DEFAULT_EQUIPPED } from '../../shared/catalog'
   import Cap from './Cap.svelte'
   import { PERSONAS } from './personas'
 
@@ -15,8 +16,8 @@
 <main class="menu">
   <header>
     <div class="caps" aria-hidden="true">
-      <span class="cap red"><Cap side="north" /></span>
-      <span class="cap green"><Cap side="south" king /></span>
+      <span class="cap red"><Cap look={CPU_LOOK} /></span>
+      <span class="cap green"><Cap look={DEFAULT_EQUIPPED} king /></span>
     </div>
     <h1>หมากฮอสไทย</h1>
   </header>
@@ -33,7 +34,7 @@
           </span>
           <span class="pips" aria-hidden="true">
             {#each [1, 2, 3] as n (n)}
-              <span class="pip" class:on={n <= l.pips}><Cap side="north" /></span>
+              <span class="pip" class:on={n <= l.pips}><Cap look={CPU_LOOK} /></span>
             {/each}
           </span>
         </button>

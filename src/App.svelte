@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import type { Level } from '../shared/ai'
+  import { CPU_LOOK } from '../shared/catalog'
   import Board from './lib/Board.svelte'
   import { workerMover } from './lib/ai-client'
   import EmoteBar from './lib/EmoteBar.svelte'
@@ -14,6 +15,7 @@
   import PlayerBar from './lib/PlayerBar.svelte'
   import { parseInvite } from './lib/rooms'
   import { browserStorage, Session } from './lib/session.svelte'
+  import { looksFor } from './lib/skins'
 
   const mover = workerMover()
   const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
@@ -99,7 +101,7 @@
       />
     </div>
     <div class="board">
-      <Board {game} />
+      <Board {game} looks={looksFor('south', session.equipped, CPU_LOOK)} skin={session.equipped.board} />
     </div>
     <div class="you">
       <PlayerBar

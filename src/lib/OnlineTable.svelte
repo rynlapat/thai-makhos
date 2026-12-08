@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import { other } from '../../shared/board'
+  import { CPU_LOOK, DEFAULT_EQUIPPED } from '../../shared/catalog'
   import Board from './Board.svelte'
   import Chat from './Chat.svelte'
   import EmoteBar from './EmoteBar.svelte'
@@ -9,6 +10,7 @@
   import { onlineReason } from './outcome'
   import PlayerBar from './PlayerBar.svelte'
   import type { Session } from './session.svelte'
+  import { looksFor } from './skins'
 
   let { game, session, onleave }: { game: OnlineGame; session: Session; onleave: () => void } = $props()
 
@@ -30,6 +32,9 @@
   const gone = $derived(!game.opponent)
   const online = $derived(game.link === 'open')
   const asking = $derived(live && offer === foe)
+  const looks = $derived(
+    looksFor(game.me, game.view?.players[game.me]?.look ?? DEFAULT_EQUIPPED, game.view?.players[foe]?.look ?? CPU_LOOK),
+  )
 
   let clock = $state(0)
   $effect(() => {
@@ -93,7 +98,7 @@
   </div>
   <div class="board" inert={game.link === 'retrying'}>
     {#if game.error}<p class="toast" role="status">{game.error}</p>{/if}
-    <Board {game} foe="อีกฝ่าย" />
+    <Board {game} foe="อีกฝ่าย" {looks} skin={session.equipped.board} />
   </div>
   <div class="you">
     <PlayerBar
