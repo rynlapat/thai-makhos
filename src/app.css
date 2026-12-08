@@ -1,6 +1,62 @@
+:root {
+  --page-from: #7a4f2c;
+  --page-to: #5a3820;
+  --text: #fff3df;
+  --board-light: #f0d3a3;
+  --board-dark: #9b6a3a;
+  --frame: #4a2d17;
+  --cap-south: #2e9e55;
+  --cap-south-rim: #1d6e3a;
+  --cap-north: #d93636;
+  --cap-north-rim: #a01e1e;
+  --glow: #ffd36b;
+  --hint: #fff3dfcc;
+  --last: #ffd36b4d;
+  --ink: #3a2312;
+  --grain:
+    repeating-linear-gradient(94deg, #0000 0 23px, #00000012 23px 24px, #0000 24px 57px, #ffffff0a 57px 58px, #0000 58px 91px),
+    repeating-linear-gradient(91deg, #0000 0 7px, #0000000a 7px 8px);
+  font-family: 'Sukhumvit Set', 'Thonburi', 'Noto Sans Thai', 'Leelawadee UI', 'Tahoma', system-ui, sans-serif;
+  line-height: 1.5;
+  color: var(--text);
+  -webkit-text-size-adjust: 100%;
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
+  background: var(--grain), linear-gradient(var(--page-from), var(--page-to));
+  background-attachment: scroll;
+}
+
 body {
   margin: 0;
-  min-height: 100vh;
-  background: linear-gradient(#7a4f2c, #5a3820);
-  color: #fff3df;
+  min-height: 100dvh;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 3px solid var(--glow);
+  outline-offset: 2px;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
 }

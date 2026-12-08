@@ -1,0 +1,218 @@
+<script lang="ts">
+  import type { Level } from '../../shared/ai'
+  import Cap from './Cap.svelte'
+  import { PERSONAS } from './personas'
+
+  let { onpick }: { onpick: (level: Level) => void } = $props()
+
+  const LEVELS: { level: Level; label: string; pips: number }[] = [
+    { level: 'easy', label: 'ง่าย', pips: 1 },
+    { level: 'medium', label: 'กลาง', pips: 2 },
+    { level: 'hard', label: 'ยาก', pips: 3 },
+  ]
+</script>
+
+<main class="menu">
+  <header>
+    <div class="caps" aria-hidden="true">
+      <span class="cap red"><Cap side="north" /></span>
+      <span class="cap green"><Cap side="south" king /></span>
+    </div>
+    <h1>หมากฮอสไทย</h1>
+  </header>
+
+  <section aria-labelledby="vs-cpu">
+    <h2 id="vs-cpu">เล่นกับคอม</h2>
+    <div class="levels">
+      {#each LEVELS as l (l.level)}
+        <button class="level" onclick={() => onpick(l.level)}>
+          <span class="avatar" aria-hidden="true">{PERSONAS[l.level].avatar}</span>
+          <span class="text">
+            <span class="label">{l.label}</span>
+            <span class="name">{PERSONAS[l.level].name}</span>
+          </span>
+          <span class="pips" aria-hidden="true">
+            {#each [1, 2, 3] as n (n)}
+              <span class="pip" class:on={n <= l.pips}><Cap side="north" /></span>
+            {/each}
+          </span>
+        </button>
+      {/each}
+    </div>
+  </section>
+
+  <button class="online" disabled>
+    <span>เล่นออนไลน์</span>
+    <span class="soon">เร็วๆ นี้</span>
+  </button>
+</main>
+
+<style>
+  .menu {
+    display: grid;
+    align-content: center;
+    gap: 28px;
+    width: min(100% - 32px, 420px);
+    min-height: 100dvh;
+    margin: 0 auto;
+    padding: 40px 0;
+  }
+
+  header {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+  }
+
+  .caps {
+    position: relative;
+    width: 128px;
+    height: 76px;
+  }
+
+  .cap {
+    position: absolute;
+    width: 66px;
+    height: 66px;
+    filter: drop-shadow(0 6px 4px #00000066);
+  }
+
+  .red {
+    left: 6px;
+    top: 8px;
+    transform: rotate(-14deg);
+  }
+
+  .green {
+    right: 6px;
+    top: 0;
+    transform: rotate(9deg);
+  }
+
+  h1 {
+    font-size: clamp(2.6rem, 12vw, 3.4rem);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: 0.01em;
+    text-shadow:
+      0 2px 0 var(--frame),
+      0 6px 14px #00000059;
+  }
+
+  section {
+    display: grid;
+    gap: 12px;
+  }
+
+  h2 {
+    font-size: 1rem;
+    font-weight: 600;
+    opacity: 0.8;
+  }
+
+  .levels {
+    display: grid;
+    gap: 10px;
+  }
+
+  .level {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 16px 10px 10px;
+    border: 0;
+    border-radius: 18px;
+    background:
+      linear-gradient(#ffffff14, #0000),
+      #0000002e;
+    box-shadow:
+      inset 0 0 0 1px #ffffff14,
+      0 3px 0 #00000040;
+    text-align: left;
+    transition: transform 0.12s, background 0.12s;
+  }
+
+  .level:hover {
+    background:
+      linear-gradient(#ffffff1f, #0000),
+      #00000024;
+  }
+
+  .level:active {
+    transform: translateY(2px);
+    box-shadow:
+      inset 0 0 0 1px #ffffff14,
+      0 1px 0 #00000040;
+  }
+
+  .avatar {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: var(--text);
+    box-shadow: inset 0 -3px 0 #00000026;
+    font-size: 30px;
+    line-height: 1;
+  }
+
+  .text {
+    display: grid;
+    line-height: 1.25;
+  }
+
+  .label {
+    font-size: 1.3rem;
+    font-weight: 700;
+  }
+
+  .name {
+    font-size: 0.9rem;
+    opacity: 0.75;
+  }
+
+  .pips {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+  }
+
+  .pip {
+    width: 18px;
+    height: 18px;
+    opacity: 0.2;
+    filter: grayscale(1);
+  }
+
+  .pip.on {
+    opacity: 1;
+    filter: drop-shadow(0 1px 1px #00000080);
+  }
+
+  .online {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    border: 2px dashed #fff3df40;
+    border-radius: 18px;
+    background: none;
+    font-size: 1.05rem;
+    opacity: 0.6;
+  }
+
+  .soon {
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: #fff3df26;
+    font-size: 0.82rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .level {
+      transition: none;
+    }
+  }
+</style>
