@@ -143,7 +143,7 @@ export function act(t: Table, side: Side, msg: ClientMsg, now: number, rng: () =
 
 export function drop(t: Table, side: Side, now: number): void {
   const s = t.seats.find(x => x.side === side)
-  if (!s) return
+  if (!s?.online) return
   s.online = false
   s.awaySince = now
 }

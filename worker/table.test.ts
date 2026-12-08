@@ -168,6 +168,13 @@ test('waiting host away under 60 s keeps the room', () => {
   expect(lobbyStatus(t)).toBe('gone')
 })
 
+test('a repeated close keeps the first away time', () => {
+  const t = started()
+  drop(t, 'north', 5000)
+  drop(t, 'north', 9000)
+  expect(t.seats.find(s => s.side === 'north')!.awaySince).toBe(5000)
+})
+
 test('an empty new room expires', () => {
   expect(wakeAt(newTable(cfg, 0))).toBe(AWAY_MS)
 })

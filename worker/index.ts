@@ -1,7 +1,10 @@
-import { AVATARS, type ApiError, type MeResponse, type Profile, type RegisterResponse } from '../shared/protocol'
+import { AVATARS, type ApiError, CLOSE, isRoomId, type MeResponse, type Profile, type RegisterResponse } from '../shared/protocol'
 import { bearer, hashToken, newToken } from './auth'
 import { insertPlayer, loadByToken } from './db'
 import { normalizeName } from './names'
+import { refuse, Room } from './room'
+
+export { Room }
 
 const MAX_BODY = 65_536
 const ROUTES: Record<string, string> = { '/api/players': 'POST', '/api/me': 'GET' }
@@ -44,7 +47,20 @@ async function register(req: Request, env: Env): Promise<Response> {
   return json({ token, profile } satisfies RegisterResponse, 201)
 }
 
+async function joinRoom(req: Request, env: Env, id: string): Promise<Response> {
+  if (req.headers.get('upgrade') !== 'websocket') return json({ error: 'invalid' } satisfies ApiError, 426)
+  if (!isRoomId(id)) return refuse(CLOSE.notFound)
+  const token = new URL(req.url).searchParams.get('token')
+  const profile = token ? await loadByToken(env.DB, await hashToken(token)) : null
+  if (!profile) return refuse(CLOSE.unauthorized)
+  const fwd = new Request(req)
+  fwd.headers.set('x-profile', encodeURIComponent(JSON.stringify(profile)))
+  return env.ROOM.get(env.ROOM.idFromName(id)).fetch(fwd)
+}
+
 async function route(req: Request, env: Env, path: string): Promise<Response> {
+  const ws = /^\/api\/rooms\/([^/]+)\/ws$/.exec(path)
+  if (req.method === 'GET' && ws) return joinRoom(req, env, ws[1])
   if (req.method === 'POST' && path === '/api/players') return register(req, env)
   if (req.method === 'GET' && path === '/api/me') return json({ profile: await authed(req, env) } satisfies MeResponse)
   if (ROUTES[path]) return json({ error: 'invalid' } satisfies ApiError, 405, { allow: ROUTES[path] })
