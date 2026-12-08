@@ -5,6 +5,7 @@
     note,
     rematchLabel = 'เล่นอีกตา',
     rematchDisabled = false,
+    menuLabel = 'กลับเมนู',
     onrematch,
     onmenu,
   }: {
@@ -13,6 +14,7 @@
     note?: string
     rematchLabel?: string
     rematchDisabled?: boolean
+    menuLabel?: string
     onrematch: () => void
     onmenu: () => void
   } = $props()
@@ -48,7 +50,7 @@
     <div class="actions">
       {#if note}<p class="note" role="status">{note}</p>{/if}
       <button class="primary" onclick={onrematch} disabled={rematchDisabled} bind:this={primary}>{rematchLabel}</button>
-      <button onclick={onmenu} bind:this={menu}>กลับเมนู</button>
+      <button onclick={onmenu} bind:this={menu}>{menuLabel}</button>
     </div>
   </div>
 </div>

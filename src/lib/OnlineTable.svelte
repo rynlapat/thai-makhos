@@ -139,6 +139,7 @@
     reason={onlineReason(game.view.result, game.me, game.state)}
     {note}
     rematchLabel="เอาอีกตา"
+    menuLabel="กลับห้องรวม"
     rematchDisabled={gone || asked.includes(game.me) || !online}
     onrematch={() => game.rematch()}
     onmenu={onleave}

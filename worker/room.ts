@@ -90,20 +90,22 @@ export class Room extends DurableObject<Env> {
       this.#lastStatus = status
     }
     if (status === 'gone') {
-      await tell()
-      await this.ctx.storage.deleteAll()
-      await this.ctx.storage.deleteAlarm()
+      await this.ctx.blockConcurrencyWhile(async () => {
+        await tell()
+        await this.ctx.storage.deleteAll()
+        await this.ctx.storage.deleteAlarm()
+      })
     } else {
       await this.ctx.storage.put('table', t)
       const at = wakeAt(t)
       if (at === null) await this.ctx.storage.deleteAlarm()
       else await this.ctx.storage.setAlarm(at)
+      const now = Date.now()
+      for (const ws of this.ctx.getWebSockets()) {
+        const s = t.seats.find(x => x.id === idOf(ws))
+        if (s) this.#send(ws, { t: 'view', view: viewFor(t, s.side, now) })
+      }
       await tell()
-    }
-    const now = Date.now()
-    for (const ws of this.ctx.getWebSockets()) {
-      const s = t.seats.find(x => x.id === idOf(ws))
-      if (s) this.#send(ws, { t: 'view', view: viewFor(t, s.side, now) })
     }
   }
 }

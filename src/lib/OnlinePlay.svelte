@@ -4,7 +4,7 @@
   import Lobby from './Lobby.svelte'
   import { OnlineGame } from './online.svelte'
   import OnlineTable from './OnlineTable.svelte'
-  import { createRoom, quickMatch, roomUrl } from './rooms'
+  import { afterClose, createRoom, quickMatch, roomUrl } from './rooms'
   import type { Session } from './session.svelte'
   import { openLink } from './socket'
   import Waiting from './Waiting.svelte'
@@ -24,12 +24,6 @@
   } = $props()
 
   const EXPIRED = 'กุญแจเครื่องใช้ไม่ได้แล้ว ตั้งชื่อใหม่อีกครั้ง'
-  const MESSAGES: Record<number, string> = {
-    [CLOSE.wrongPin]: 'รหัสห้องไม่ถูกต้อง',
-    [CLOSE.notFound]: 'ไม่พบห้องนี้ หรือห้องปิดไปแล้ว',
-    [CLOSE.full]: 'ห้องนี้เต็มแล้ว',
-    [CLOSE.replaced]: 'เปิดเกมนี้จากหน้าต่างอื่นแล้ว',
-  }
   const OFFLINE = 'ต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง'
   const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
 
@@ -87,13 +81,14 @@
   $effect(() => {
     if (game?.link !== 'closed') return
     const code = game.closeCode ?? 0
-    if (code === CLOSE.full && quick && !retried) {
+    const next = afterClose(code, { quick, retried, phase: game.view?.phase ?? null })
+    if (next.retry) {
       retried = true
       void rejoin(t => quickMatch(fetch, t), true)
       return
     }
     game = null
-    message = MESSAGES[code] ?? null
+    message = next.message
     if (code === CLOSE.unauthorized) {
       onexpired(EXPIRED)
       session.forget()

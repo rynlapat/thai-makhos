@@ -168,6 +168,16 @@ test('waiting host away under 60 s keeps the room', () => {
   expect(lobbyStatus(t)).toBe('gone')
 })
 
+test('an away host gets a full 60 s once the game starts', () => {
+  const t = newTable(cfg, 0)
+  seat(t, A, 0, rng)
+  drop(t, 'south', 0)
+  seat(t, B, 50_000, rng)
+  expect([t.phase, t.seats[0].online, t.seats[0].awaySince, t.seats[1].awaySince, wakeAt(t)]).toEqual(['playing', false, 50_000, null, 50_000 + AWAY_MS])
+  expire(t, AWAY_MS + 1)
+  expect([t.phase, t.seats.length]).toEqual(['playing', 2])
+})
+
 test('a repeated close keeps the first away time', () => {
   const t = started()
   drop(t, 'north', 5000)

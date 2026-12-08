@@ -3,6 +3,7 @@ import { expect, test } from 'vitest'
 import { other, type Side } from '../shared/board'
 import { AWAY_MS, type ClientMsg, type RoomView, type ServerMsg } from '../shared/protocol'
 import { type GameState, legalMoves } from '../shared/rules'
+import type { Lobby } from './lobby'
 import type { Table } from './table'
 import { connect, makeRoom, register, type TestSocket } from './testing'
 
@@ -158,4 +159,27 @@ test('leave mid-game stores the resign before the close handler runs', async () 
   const t = await runInDurableObject(stub(id), (_, ctx) => ctx.storage.get<Table>('table'))
   expect(t!.phase).toBe('over')
   expect(t!.result!.reason).toBe('resign')
+})
+
+test('a failed create does not bring back a room removed meanwhile', async () => {
+  const lobby = env.LOBBY.get(env.LOBBY.idFromName('rollback'))
+  await runInDurableObject(lobby, async (instance: Lobby, state) => {
+    await state.storage.put('rooms', { old: { id: 'old', status: 'waiting' } })
+    Object.assign(instance, {
+      env: {
+        ...env,
+        ROOM: {
+          idFromName: (n: string) => n,
+          get: () => ({
+            init: async () => {
+              await instance.update('old', 'gone')
+              throw new Error('init failed')
+            },
+          }),
+        },
+      },
+    })
+    await expect(instance.create({ id: 9, name: 'ฟ้า', avatar: '👧' }, false, false)).rejects.toThrow('init failed')
+    expect(await state.storage.get('rooms')).toEqual({})
+  })
 })

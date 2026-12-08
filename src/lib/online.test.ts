@@ -169,3 +169,13 @@ test('a chat-only view keeps sending locked', () => {
   game.click(sq(6, 1))
   expect(sent).toHaveLength(2)
 })
+
+test('a move lost to a dead socket unlocks after reconnect', () => {
+  const { game, status, deliver } = setup()
+  game.click(sq(6, 1))
+  game.click(sq(5, 0))
+  status('retrying')
+  status('open')
+  deliver({ t: 'view', view: view() })
+  expect(game.movable()).not.toEqual([])
+})

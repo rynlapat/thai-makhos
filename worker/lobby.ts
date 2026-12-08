@@ -26,8 +26,9 @@ export class Lobby extends DurableObject<Env> {
     try {
       await this.env.ROOM.get(this.env.ROOM.idFromName(id)).init({ id, locked, pin, quick })
     } catch (e) {
-      delete rooms[id]
-      await this.ctx.storage.put('rooms', rooms)
+      const latest = await this.#rooms()
+      delete latest[id]
+      await this.ctx.storage.put('rooms', latest)
       throw e
     }
     return { id, pin }

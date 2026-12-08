@@ -42,6 +42,7 @@ function start(t: Table, now: number, rng: () => number): void {
   t.result = null
   t.drawOffer = null
   t.rematch = []
+  for (const s of t.seats) if (!s.online) s.awaySince = now
 }
 
 function finish(t: Table, winner: Side | 'draw', reason: EndReason): void {

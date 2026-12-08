@@ -57,6 +57,7 @@ export class OnlineGame implements BoardGame {
       (s, code) => {
         this.link = s
         this.closeCode = code
+        if (s !== 'open') this.sending = false
       },
     )
   }
