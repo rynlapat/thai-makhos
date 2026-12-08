@@ -1,14 +1,23 @@
 <script lang="ts">
-  import { type Emote, EMOTES } from './emotes'
+  import { type Emote, EMOTES } from '../../shared/emotes'
 
   let {
     avatar,
     name,
     status = '',
+    detail = '',
     bubble,
     bubbleId,
     active = false,
-  }: { avatar: string; name: string; status?: string; bubble: Emote | null; bubbleId: number; active?: boolean } = $props()
+  }: {
+    avatar: string
+    name: string
+    status?: string
+    detail?: string
+    bubble: Emote | null
+    bubbleId: number
+    active?: boolean
+  } = $props()
 
   const shown = $derived(EMOTES.find(e => e.id === bubble))
 </script>
@@ -19,7 +28,7 @@
   {/key}
   <div class="who">
     <b>{name}</b>
-    <span class="status" aria-live="polite">{status}</span>
+    <span class="status"><span aria-live="polite">{status}</span>{#if detail}&nbsp;<span>{detail}</span>{/if}</span>
   </div>
   <span class="slot" aria-live="polite">
     {#if shown}

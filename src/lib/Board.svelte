@@ -4,16 +4,17 @@
   import { type Board, type Side, colOf, isDark, rowOf } from '../../shared/board'
   import { type GameState, type Move, legalMoves } from '../../shared/rules'
   import Cap from './Cap.svelte'
-  import type { LocalGame } from './local.svelte'
+  import type { BoardGame } from './picking'
 
-  let { game }: { game: LocalGame } = $props()
+  let { game, foe = 'คอม' }: { game: BoardGame; foe?: string } = $props()
 
   type Token = { id: number; sq: number; side: Side; king: boolean; delay: number }
 
   const HOP = 200
   const SQUARES = Array.from({ length: 64 }, (_, i) => i)
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
-  const place = (s: number) => `translate(${colOf(s) * 100}%, ${rowOf(s) * 100}%)`
+  const at = (s: number) => (game.me === 'north' ? 63 - s : s)
+  const place = (s: number) => `translate(${colOf(at(s)) * 100}%, ${rowOf(at(s)) * 100}%)`
 
   let tokens = $state<Token[]>([])
   let mover = $state<number | null>(null)
@@ -73,8 +74,8 @@
 
   function label(s: number): string {
     const p = game.state.board[s]
-    const parts = [`แถว ${rowOf(s) + 1} คอลัมน์ ${colOf(s) + 1}`]
-    if (p) parts.push(`${p.side === 'south' ? 'ฝาเขียวของคุณ' : 'ฝาแดงของคอม'}${p.king ? ' ฮอส' : ''}`)
+    const parts = [`แถว ${rowOf(at(s)) + 1} คอลัมน์ ${colOf(at(s)) + 1}`]
+    if (p) parts.push(`${p.side === game.me ? 'หมากของคุณ' : `หมากของ${foe}`}${p.king ? ' ฮอส' : ''}`)
     if (game.selected === s) parts.push('เลือกอยู่')
     else if (movable.includes(s)) parts.push('เดินได้')
     if (targets.includes(s)) parts.push('ลงได้')
@@ -93,7 +94,8 @@
 
 <div class="frame">
   <div class="board">
-    {#each SQUARES as s (s)}
+    {#each SQUARES as d (d)}
+      {@const s = at(d)}
       {#if isDark(s)}
         <button
           class="sq dark"
@@ -125,7 +127,7 @@
             class:selected={game.selected === t.sq}
             class:lifted={game.lifted === t.sq}
           >
-            <Cap side={t.side} king={t.king} />
+            <Cap side={t.side === game.me ? 'south' : 'north'} king={t.king} />
           </div>
         </div>
       {/each}

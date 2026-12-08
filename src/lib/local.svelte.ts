@@ -2,13 +2,12 @@ import type { Level } from '../../shared/ai'
 import type { Side } from '../../shared/board'
 import { type GameState, type Move, applyMove, legalMoves, newGame, result } from '../../shared/rules'
 import type { Mover } from './ai-client'
-import type { Emote } from './emotes'
+import type { Emote } from '../../shared/emotes'
+import { type BoardGame, movableFrom, pick, targetsFrom } from './picking'
 import { answerEmote, autoEmotes } from './reactions'
 
-const startsWith = (path: number[], prefix: number[]): boolean => prefix.every((x, i) => path[i] === x)
-const ascending = (xs: number[]): number[] => [...new Set(xs)].sort((a, b) => a - b)
-
-export class LocalGame {
+export class LocalGame implements BoardGame {
+  readonly me: Side = 'south'
   state = $state.raw<GameState>(newGame('south'))
   selected = $state<number | null>(null)
   partial = $state.raw<number[]>([])
@@ -49,24 +48,20 @@ export class LocalGame {
 
   movable(): number[] {
     if (this.state.turn !== 'south' || this.thinking || this.outcome !== null) return []
-    return ascending(legalMoves(this.state).map(m => m.from))
+    return movableFrom(legalMoves(this.state))
   }
 
   targets(): number[] {
     if (this.selected === null) return this.movable()
-    return ascending(this.#candidates().filter(m => m.path.length > this.partial.length).map(m => m.path[this.partial.length]))
+    return targetsFrom(legalMoves(this.state), this.selected, this.partial)
   }
 
   click(sq: number): void {
     if (this.movable().length === 0) return
-    if (this.selected !== null && this.targets().includes(sq)) {
-      this.partial = [...this.partial, sq]
-      const matching = this.#candidates()
-      if (matching.length === 1) this.#play(matching[0])
-      return
-    }
-    this.selected = sq !== this.selected && this.movable().includes(sq) ? sq : null
-    this.partial = []
+    const next = pick(legalMoves(this.state), this.selected, this.partial, sq)
+    this.selected = next.selected
+    this.partial = next.partial
+    if (next.commit) this.#play(next.commit)
   }
 
   emote(e: Emote): void {
@@ -100,10 +95,6 @@ export class LocalGame {
     this.partial = []
     this.lifted = null
     this.thinking = false
-  }
-
-  #candidates(): Move[] {
-    return legalMoves(this.state).filter(m => m.from === this.selected && startsWith(m.path, this.partial))
   }
 
   #play(move: Move): void {
